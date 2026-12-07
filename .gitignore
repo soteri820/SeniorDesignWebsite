@@ -1,0 +1,38 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# sorter thumbnail cache
+tools/sorter/.thumbs/
+
+# raw source material (reports, meeting notes, original photos) stays local;
+# only curated copies in public/ are published
+CONTEXT/
+*.docx
+
+# local tooling state
+.claude/settings.local.json
+.claude/skills/
+.claude/agents/
+.impeccable/

@@ -1,0 +1,345 @@
+// All site copy and media references. Facts come from the 3/31 design review,
+// the ME473 final presentation, the weekly meeting notes and the CAD file dates
+// (see CONTEXT/CFD Images/CFD_notes.md and CONTEXT/solidworks_iterations.md).
+// Fall 2026 dates (stages 09-12 and the build steps) follow the team's own
+// Fall 2026 timeline, which is the source of truth where they disagree.
+
+const cfd = (f: string) => `/media/cfd/${f}.jpg`
+const cad = (f: string, ext = 'jpg') => `/media/cad/${f}.${ext}`
+const build = (f: string) => `/media/build/${f}.jpg`
+
+export const project = {
+  year: '2026',
+  team: 'Team 5',
+  club: 'City College Formula Racing',
+  title: 'Front Wing',
+  course: 'ME473 Senior Design',
+  full: '2026 Team 5 Senior Design Project: City College Formula Racing, Front Wing',
+}
+
+export const specs = [
+  { label: 'Span', value: '1372', unit: 'mm' },
+  { label: 'Elements', value: '3', unit: 'E423 · S1223 · S1223' },
+  { label: 'Downforce (CFD)', value: '215', unit: 'N, conservative' },
+  { label: 'Peak stress (FEA)', value: '30', unit: 'MPa von Mises' },
+  { label: 'Max deflection', value: '7', unit: 'mm' },
+]
+
+export interface Figure {
+  src: string
+  caption: string
+  kind: 'cfd' | 'cad' | 'photo'
+}
+
+export interface Stage {
+  id: string
+  n: string
+  when: string
+  title: string
+  finding: string
+  decision: string
+  verdict: 'carried' | 'revised' | 'final'
+  figures: Figure[]
+}
+
+export const evolution: Stage[] = [
+  {
+    id: 'airfoil',
+    n: '01',
+    when: 'Mar 2026',
+    title: 'Airfoil trade study',
+    finding:
+      'About fifteen airfoils were run in 2D in Ansys Fluent, with K-Omega and SST K-Omega, at a 305 mm chord fixed by the rules. E423 gave the best lift-to-drag balance for the main element and S1223 for the flap.',
+    decision: 'Main element E423, secondary S1223. A second element turns the wake as well as adding load.',
+    verdict: 'carried',
+    figures: [
+      { src: cfd('a1_2d_airfoil-trade-study-results-table'), caption: 'Lift, drag, CL, CD and CL/CD for each candidate airfoil at a 305 mm chord.', kind: 'cfd' },
+      { src: cfd('a2_2d_single-vs-dual-element-velocity'), caption: 'Velocity near the ground: dual element E423 + S1223 (left) against a single element (right).', kind: 'cfd' },
+    ],
+  },
+  {
+    id: 'flap',
+    n: '02',
+    when: 'Spring 2026',
+    title: 'Flap angle sweep',
+    finding:
+      'With the pair chosen, the second element was swept from 10° down to 4° to watch the slot flow between the two elements.',
+    decision: 'The S1223 flap was settled at 15°. The deck credits it with about 30 N per metre of span.',
+    verdict: 'carried',
+    figures: [
+      { src: cfd('a3_2d_second-element-aoa-sweep-10-to-4deg'), caption: 'Two-element section, flap at 10, 9, 8, 6, 5 and 4°. Circles mark the slot flow.', kind: 'cfd' },
+    ],
+  },
+  {
+    id: 'mloft',
+    n: '03',
+    when: 'by Mar 31',
+    title: 'The M-loft',
+    finding:
+      'The first 3D run lofted a single element into an M. Its wake splits into two arches, steering air around the front tires instead of into them.',
+    decision: 'The M-shaped centre became a defining feature of the wing.',
+    verdict: 'carried',
+    figures: [
+      { src: cfd('b1_3d_m-loft-single-element-wake-velocity'), caption: 'Velocity iso-surface behind the M-lofted element: two arches of wake.', kind: 'cfd' },
+      { src: cfd('b2_3d_m-loft-single-element-static-pressure'), caption: 'Static pressure on the M-shaped trailing edge, −216 to +137 Pa.', kind: 'cfd' },
+    ],
+  },
+  {
+    id: 'endplates',
+    n: '04',
+    when: 'by Mar 31',
+    title: 'Endplates',
+    finding:
+      'Endplates were studied as vortex generators. They cut downwash and keep the tip vortices narrow, so the vortices stay off the wheels.',
+    decision: 'Endplates added to both tips. The final build uses 5 mm plates.',
+    verdict: 'carried',
+    figures: [
+      { src: cfd('b8_3d_endplate-tip-vortex-velocity'), caption: 'Velocity around the tip vortex curling off the endplate, 0 to 26.5 m/s.', kind: 'cfd' },
+      { src: cfd('b5_3d_endplate-tip-vortex-front-view'), caption: 'From the front: vortex tubes curl off both endplates.', kind: 'cfd' },
+      { src: cfd('b3_3d_endplate-study-velocity-pathlines'), caption: 'Pathlines over the slotted section. Low-velocity flow rolls up at the plate.', kind: 'cfd' },
+      { src: cfd('b6_3d_endplate-study-turbulent-ke'), caption: 'Turbulent kinetic energy along the span, 0 to 6.5 m²/s².', kind: 'cfd' },
+      { src: cfd('b7_3d_endplate-study-turbulent-ke-side'), caption: 'The same TKE field from the side, bulging at the endplate.', kind: 'cfd' },
+      { src: cfd('b4_3d_endplate-study-closeup-velocity'), caption: 'Close-up at the endplate and trailing-edge junction.', kind: 'cfd' },
+    ],
+  },
+  {
+    id: 'tire',
+    n: '05',
+    when: 'Apr 24',
+    title: 'Two elements meet the tire',
+    finding:
+      'Setup 11 fixed the element spacing and put a Hoosier 16×7.5 tire in the domain. The low-velocity wake still hit the tire.',
+    decision: 'Two elements are not enough to clear the tire. A third element is needed.',
+    verdict: 'revised',
+    figures: [
+      { src: cfd('c1_2d_two-element-with-tire-velocity'), caption: 'E423 + S1223 ahead of the tire (circle). The wake is still striking it.', kind: 'cfd' },
+      { src: cfd('c2_3d_two-element-s1223-flap-velocity-pathlines'), caption: '3D pathlines over the two-element wing with the 15° S1223 flap.', kind: 'cfd' },
+    ],
+  },
+  {
+    id: 'third',
+    n: '06',
+    when: 'Apr 29',
+    title: 'The third element',
+    finding:
+      'Setup 12 adds an S1223 at 45° with a 100 mm chord. The wake now lifts up and over the tire. Scaled to the track width, the wing spans 1372 mm.',
+    decision: 'Final aerodynamic layout: three elements, 215 N of downforce (conservative).',
+    verdict: 'final',
+    figures: [
+      { src: cfd('d3_3d_three-element-wake-over-tire-pathlines'), caption: 'The upwashed wake lifting over the tire. This was the title-slide result.', kind: 'cfd' },
+      { src: cfd('d4_side-streamlines-final-wing-wake-clearing-tire'), caption: 'Side cut: streamlines from the three-element wing arch over the tire.', kind: 'cfd' },
+      { src: cfd('d2_3d_three-element-with-tire-pathlines'), caption: 'Pathlines through all three elements, turned up and outward around the tire.', kind: 'cfd' },
+      { src: cfd('d1_3d_three-element-with-tire-velocity'), caption: 'Velocity, 0 to 33.8 m/s. The wake envelope rises over the tire.', kind: 'cfd' },
+    ],
+  },
+  {
+    id: 'car',
+    n: '07',
+    when: 'Apr 28 – May 5',
+    title: 'Nose cone and full car',
+    finding:
+      'A gooseneck nose cone was studied in 2D, then combined with the wing and a simplified club monocoque (holes and cockpit closed) for a full-car run. The necked nose sends fast, low-pressure air under the car.',
+    decision: 'The nose and wing work together. The low-pressure zone underneath adds downforce and could feed bottom-fed cooling.',
+    verdict: 'carried',
+    figures: [
+      { src: cfd('g1_3d_full-car-assembly-velocity-pathlines'), caption: 'Full-car pathlines over the wing, nose cone and monocoque, 0 to 40.8 m/s.', kind: 'cfd' },
+      { src: cfd('g2_side-streamlines-full-car-nosecone-and-wing'), caption: 'Side streamlines: the flow stays attached over the nose.', kind: 'cfd' },
+      { src: cfd('f6_2d_nosecone-velocity-magnitude'), caption: '2D nose cone, velocity magnitude, 0 to 19.4 m/s.', kind: 'cfd' },
+      { src: cfd('f3_2d_nosecone-static-pressure'), caption: '2D nose cone, static pressure. Suction under the curved lower surface.', kind: 'cfd' },
+      { src: cfd('f5_2d_nosecone-velocity-z'), caption: '2D nose cone, vertical velocity: downwash and upwash.', kind: 'cfd' },
+      { src: cfd('f4_2d_nosecone-total-pressure'), caption: '2D nose cone, total pressure, with the low-pressure wake behind.', kind: 'cfd' },
+    ],
+  },
+  {
+    id: 'fea',
+    n: '08',
+    when: 'May 18',
+    title: 'Structure check',
+    finding:
+      'A static study in SolidWorks Simulation on a half-wing model: the three foils as one body, an endplate, and a divider plate with foil-shaped cutouts.',
+    decision: 'Peak von Mises stress 30 MPa, maximum deflection 7 mm. The layout was cleared for fall detailing.',
+    verdict: 'carried',
+    figures: [],
+  },
+  {
+    id: 'solid',
+    n: '09',
+    when: 'Jun – Oct 6',
+    title: 'Design freeze and materials',
+    finding:
+      'The spring freeform became one full-width, three-element solid with a lofted M-centre. Until mid-September, manufacturing was only discussed in general terms, with no materials chosen. A Sep 17 review with the club president led to a near-final model on Sep 21. The outer vertical wall became a flat plate, and angled inner plates were proposed and turned down. The general design was frozen on Sep 23.',
+    decision: 'Sep 25: the sponsor confirmed in writing that it doesn’t use carbon fibre, so on the professor’s advice the skin became fiberglass. Oct 6: CNC access and foam cost ruled out machining, so the elements would be 3D printed.',
+    verdict: 'revised',
+    figures: [
+      { src: cad('6_1_initial_freeform'), caption: 'Jun 1: the initial freeform surface.', kind: 'cad' },
+      { src: cad('9_20_initial_explodedview', 'png'), caption: 'Sep 20: the first exploded view, before the design freeze.', kind: 'cad' },
+    ],
+  },
+  {
+    id: 'dfm',
+    n: '10',
+    when: 'Oct 20 – 25',
+    title: 'Designed for the printer',
+    finding:
+      'On Oct 20 the vendor list was cut and the order moved to another supplier. That supplier later processed it without telling the team. Test prints started on Oct 22, held together with pins generated by the slicing software.',
+    decision: 'Oct 25: ribs and part splits were modelled directly in SolidWorks. Each element became printed sections around aluminium ribs, with dowel holes through the stack.',
+    verdict: 'revised',
+    figures: [
+      { src: cad('10_27_assembly_wireframe', 'png'), caption: 'Oct 27: the assembly in wireframe.', kind: 'cad' },
+      { src: cad('10_27_shellcutaway', 'png'), caption: 'Shell cutaway: the printed skin around its rib.', kind: 'cad' },
+      { src: cad('10_27_sidefoil_dowels', 'png'), caption: 'Side foils with dowel paths through the stack.', kind: 'cad' },
+      { src: cad('10_27_secondary_elem'), caption: 'A secondary element along the way, later lightened.', kind: 'cad' },
+    ],
+  },
+  {
+    id: 'rev',
+    n: '11',
+    when: 'Oct 31 – Nov 6',
+    title: 'Lighter, then reprinted',
+    finding:
+      'Oct 31: tolerances were adjusted and the parts shelled to cut weight. The centre lost one rib, which also meant fewer parts to assemble. Nov 4: the first secondary and tertiary elements were printed, but they were too dense once reinforcement was added. They were re-shelled and reprinted.',
+    decision: 'Nov 6: tolerances were opened up for the aluminium rods and the assembly file was reorganised.',
+    verdict: 'revised',
+    figures: [
+      { src: cad('10_31_revision', 'png'), caption: 'Oct 31: the SD_Assem_10_31 feature tree.', kind: 'cad' },
+      { src: cad('image--2'), caption: 'The ribs, cut down for weight.', kind: 'cad' },
+      { src: cad('img_1256'), caption: 'The revised thin ribs.', kind: 'cad' },
+      { src: cad('img_1254'), caption: 'Rib placement between the printed tertiary segments.', kind: 'cad' },
+    ],
+  },
+  {
+    id: 'final',
+    n: '12',
+    when: 'Nov 10 – 17',
+    title: 'Final CAD and cut files',
+    finding:
+      'Nov 10: an outer plate was laser cut first to check its angles and how it connected to the elements. Nov 17: the rib file was set up for the waterjet.',
+    decision: 'The final model has 54 parts: 18 printed element sections, 6 M-centre pieces, 10 aluminium ribs, 4 walls and 16 dowels.',
+    verdict: 'final',
+    figures: [
+      { src: cad('screenshot-2026-11-22-112727', 'png'), caption: 'Final assembly, see-through.', kind: 'cad' },
+      { src: cad('screenshot-2026-11-22-112944', 'png'), caption: 'Final assembly from the front.', kind: 'cad' },
+      { src: cad('img_1258'), caption: 'The M-bow subassembly.', kind: 'cad' },
+    ],
+  },
+]
+
+export interface BuildStep {
+  id: string
+  n: string
+  when: string
+  title: string
+  body: string
+  photos: { src: string; caption: string }[]
+}
+
+export const buildSteps: BuildStep[] = [
+  {
+    id: 'print',
+    n: 'B1',
+    when: 'Oct 22 – Nov 4',
+    title: 'Print the element sections',
+    body: 'Test prints began on Oct 22. Each element was printed as short sections sized to the printer bed, and long, thin shells failed often before the settings were right. The first secondaries and tertiary (Nov 4) came out too dense, so they were re-shelled and reprinted.',
+    photos: [
+      { src: build('img_3340'), caption: 'A section mid-print.' },
+      { src: build('img_1121'), caption: 'Printed element sections.' },
+      { src: build('81488845967__763e6c0b-e211-41cd-8851-8591d55a16e5'), caption: 'A failed test print.' },
+      { src: build('81488855179__4dc4e2db-f958-4b48-bddb-d6920d9b810a'), caption: 'More of the print failures it took to get there.' },
+    ],
+  },
+  {
+    id: 'fit',
+    n: 'B2',
+    when: 'Nov 10',
+    title: 'Test the fit',
+    body: 'A mock-up of one side checked spacing and rod alignment before anything was bonded. An outer plate was laser cut on Nov 10 to check its angles and connections.',
+    photos: [
+      { src: build('img_1147'), caption: 'Test assembly.' },
+      { src: build('img_3402'), caption: 'Mock-up of one side of the final assembly.' },
+      { src: build('img_3796'), caption: 'Checking the printed parts on the aluminium rods.' },
+    ],
+  },
+  {
+    id: 'waterjet',
+    n: 'B3',
+    when: 'Nov 17 – 24',
+    title: 'Waterjet the ribs',
+    body: 'The rib file was set up for the waterjet on Nov 17. The first run on Nov 19 used the wrong material, so the ribs were cut again on the correct material on Nov 24.',
+    photos: [
+      { src: build('img_1201'), caption: 'The team at the waterjet.' },
+      { src: build('img_1202'), caption: 'Running the cut.' },
+      { src: build('img_3711'), caption: 'Finished aluminium ribs.' },
+    ],
+  },
+  {
+    id: 'rods',
+    n: 'B4',
+    when: 'Nov 30',
+    title: 'Deburr ribs, thread rods',
+    body: 'The cut ribs were deburred. Aluminium rod was cut into inserts and threaded with a die in a vise. Every element section and rib slides onto these rods, like meat on a kebab.',
+    photos: [
+      { src: build('img_1228'), caption: 'Cutting rod into assembly inserts.' },
+      { src: build('img_3776'), caption: 'Threading a rod with a die in the vise.' },
+    ],
+  },
+  {
+    id: 'stack',
+    n: 'B5',
+    when: 'Nov 30 – Dec 1',
+    title: 'Stack and bond',
+    body: 'Each small element is three printed pieces with aluminium ribs between them. They went onto the rods with JB Weld and were compacted in a vise and clamps while it cured. All the individual elements were finished on Dec 1.',
+    photos: [
+      { src: build('img_3777'), caption: 'Ribs and printed sections before compaction.' },
+      { src: build('img_3779'), caption: 'Compacting the stack in a vise while the JB Weld cures.' },
+      { src: build('img_1226'), caption: 'Bonded element sections clamped up.' },
+      { src: build('img_1233'), caption: 'The M section coming together.' },
+      { src: build('img_3512'), caption: 'The M-bow, bonded and ready for layup.' },
+    ],
+  },
+  {
+    id: 'layup',
+    n: 'B6',
+    when: 'Dec 1 – 3',
+    title: 'Fiberglass wet layup',
+    body: 'Fiberglass replaced the carbon fibre the sponsor couldn’t supply. Over three days in the fume hood, each subassembly was wet with resin, wrapped in fiberglass cloth, then trimmed once cured. The bright print colours show through the glass.',
+    photos: [
+      { src: build('img_3514'), caption: 'Sizing the fiberglass before it is wet out.' },
+      { src: build('img_3515'), caption: 'Resin onto the bonded secondary element.' },
+      { src: build('img_3517-1'), caption: 'Cloth onto a wet secondary element.' },
+      { src: build('img_3522'), caption: 'Working the wet layup.' },
+      { src: build('img_1235'), caption: 'Wetting out the cloth.' },
+      { src: build('img_1237'), caption: 'Layup in the fume hood.' },
+      { src: build('img_1240'), caption: 'Trimming excess cloth.' },
+      { src: build('81794485825__346279d9-1a79-463c-b232-fb231f6e871f'), caption: 'Wrapped secondary and tertiary elements.' },
+      { src: build('img_3828'), caption: 'The M-bow and primary elements after layup.' },
+    ],
+  },
+  {
+    id: 'endplates',
+    n: 'B7',
+    when: 'Dec 2 – 3',
+    title: 'Acrylic outer plates',
+    body: 'On Dec 2 the team learned the ordered outer plates would not arrive in time. On Dec 3 acrylic was cut to size and drilled for the rods. Its rear sections were bent evenly with a heat gun, and extra fiberglass was added to the plates.',
+    photos: [
+      { src: build('img_3826'), caption: 'Drilling the acrylic outer plate for the rods.' },
+      { src: build('img_3831'), caption: 'Extra fiberglass onto the outer plates.' },
+    ],
+  },
+  {
+    id: 'assemble',
+    n: 'B8',
+    when: 'Dec 4 – 7',
+    title: 'Final assembly and paint',
+    body: 'On Dec 4 the primary elements were clamped to the centre and inner walls so everything cured in alignment. Final assembly and spray paint followed on Dec 7.',
+    photos: [
+      { src: build('img_3844'), caption: 'The final bond, clamped to hold alignment while it cures.' },
+      { src: build('img_1248'), caption: 'The finished subassemblies.' },
+      { src: build('img_3913'), caption: 'Done, at the fume hood.' },
+    ],
+  },
+]
+
+export const videos = {
+  iso: '/media/video/SD_Assem_10_31_ISO.mp4',
+  front: '/media/video/SD_Assem_FRONT_10_31.mp4',
+}
