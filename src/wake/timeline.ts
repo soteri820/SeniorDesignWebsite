@@ -1,6 +1,7 @@
 import type { Category } from '../three/WingModel'
 import { buildSteps } from '../content'
 import { AIRFOILS } from './profiles'
+import { mixPose, poseFor, SETUPS, type Pose } from './setups'
 
 /*
  * One keyframe per scroll section. The scene interpolates between them as the
@@ -68,7 +69,7 @@ export const keys: Key[] = [
   stage({ cam: [1.7, 0.8, 2.5], look: [-0.38, 0.12, 0.26], show: ALL, wrap: 1 }),
   // 1 airfoil study: the candidate profiles, extruded straight, flip by until the E423 locks (airfoilAt). Side-on.
   stage({ cam: [2.55, 0.22, 0.25], look: [0, 0.12, 0], concept: c({ pri: 1 }), cfd: 1, flow: flow(0.05, 0, 0), fit: 1 }),
-  // 2 flap sweep: the S1223 swings through the studied angles, then clicks in (see sweepAt)
+  // 2 two-element setups: the S1223 moves through the setups in the weekly notes, then locks on setup 9 (poseAt)
   stage({ cam: [2.15, 0.2, 0.06], look: [0, 0.15, 0.02], concept: c({ pri: 1, sec: 1 }), cfd: 1, flow: flow(0.1, 0, 0), fit: 1 }),
   // 3 M-loft: a single element lofted into the M. Head-on.
   stage({ cam: [0, 0.45, 2.6], look: [0, 0.1, 0], concept: c({ pri: 1, m: 1 }), cfd: 1, flow: flow(0.07, 1, 1), fit: 1 }),
@@ -77,9 +78,9 @@ export const keys: Key[] = [
   // 5 two elements meet the tire: from behind, wake striking it
   stage({ cam: [1.55, 1.65, 2.15], look: [0.3, 0.05, -0.4], concept: c({ pri: 1, sec: 1, m: 1, plate: 1 }), tire: 1, hit: 1, cfd: 1, flow: flow(0.1, 1, 1), fit: 1 }),
   // 6 third element: wake lifts over
-  stage({ cam: [2.3, 1.15, 1.45], look: [0.3, 0.12, -0.45], concept: c({ pri: 1, sec: 1, ter: 1, m: 1, plate: 1 }), tire: 1, cfd: 1, flow: flow(0.3, 1, 1), fit: 1 }),
+  stage({ cam: [2.3, 1.15, 1.45], look: [0.3, 0.12, -0.45], concept: c({ pri: 1, sec: 1, ter: 1, m: 1, plate: 1 }), tire: 1, hit: 1, cfd: 1, flow: flow(0.3, 1, 1), fit: 1 }),
   // 7 full car: pull back high
-  stage({ cam: [2.6, 1.8, 2.6], look: [0, 0.1, -0.3], concept: c({ pri: 1, sec: 1, ter: 1, m: 1, plate: 1 }), tire: 1, cfd: 1, flow: flow(0.3, 1, 1), fit: 1 }),
+  stage({ cam: [2.6, 1.8, 2.6], look: [0, 0.1, -0.3], concept: c({ pri: 1, sec: 1, ter: 1, m: 1, plate: 1 }), tire: 1, hit: 1, cfd: 1, flow: flow(0.3, 1, 1), fit: 1 }),
   // 8 structure check: stress colours, with the divider plates from the FEA model
   stage({ cam: [1.1, 1.75, 1.6], look: [0, 0.1, 0], concept: c({ pri: 1, sec: 1, ter: 1, m: 1, plate: 1, div: 1 }), fea: 1, fit: 1 }),
   // 9 design freeze: still one solid body per element
@@ -94,52 +95,71 @@ export const keys: Key[] = [
   stage({ cam: [0, 1.15, 4.2], look: [0, 0.28, 0], show: ALL, explode: 1, ring: 0 }),
   // 14.. build steps: photo ring turns to each step
   ...buildSteps.map((_, i): Key => stage({ cam: [0, 1.0, 4.1], look: [0, 0.3, 0], show: ALL, explode: 1, ring: i })),
+  // budget: the assembled, wrapped wing, low and close
+  stage({ cam: [1.35, 0.42, 1.9], look: [0, 0.16, 0], show: ALL, wrap: 1 }),
   // last: reassembled, finale
   stage({ cam: [-2.3, 1.05, 2.9], look: [0, 0.14, 0], show: ALL, wrap: 1 }),
 ]
 
-/* ---------------- scroll-driven steppers (stages 01 and 02) ---------------- */
+/* ---------------- trade studies (stages 01 and 02) ----------------
+ * While one of these stages is on screen the page holds still and the wheel,
+ * touch or arrow keys step through the options instead (see Wake.tsx). Each
+ * study ends on the option the team chose, which locks in with a check.
+ */
 export const AIRFOIL_KEY = 1
-export const SWEEP_KEY = 2
-export const SWEEP_ANGLES = [10, 9, 8, 6, 5, 4] // the angles in the team's 2D sweep
-export const FLAP_SET = 15 // where the S1223 flap was set
+export const SETUP_KEY = 2
+
+export interface Study {
+  key: number // keyframe the study plays on
+  n: number // options; the last is the one chosen
+  index: number // option the reader has stepped to
+  shown: number // animated toward index
+  lockedAt: number // time the last option was reached (ms)
+}
+
+export const studies: Record<'airfoil' | 'setup', Study> = {
+  airfoil: { key: AIRFOIL_KEY, n: AIRFOILS.length, index: 0, shown: 0, lockedAt: 0 },
+  setup: { key: SETUP_KEY, n: SETUPS.length, index: 0, shown: 0, lockedAt: 0 },
+}
+
+export interface StepState {
+  index: number // option on screen
+  from: number
+  to: number
+  e: number // blend from → to
+  locked: boolean
+}
+
+function stepOf(st: Study): StepState {
+  const s = Math.min(st.n - 1, Math.max(0, st.shown))
+  const from = Math.min(Math.floor(s), st.n - 2)
+  const e = s - from
+  return { index: Math.round(s), from, to: from + 1, e, locked: st.index === st.n - 1 && s > st.n - 1.04 }
+}
+export const airfoilAt = () => stepOf(studies.airfoil)
+export const setupAt = () => stepOf(studies.setup)
+
+/** Once per frame: animate each study, and settle it when the reader is well before or past it. */
+export function tickStudies(u: number, dt: number) {
+  for (const st of Object.values(studies)) {
+    if (u < st.key - 0.5) st.index = 0
+    else if (u > st.key + 0.5) st.index = st.n - 1
+    // jumping past a study (scrollbar, links) snaps it rather than playing it
+    if (Math.abs(u - st.key) > 0.75) st.shown = st.index
+    else st.shown += (st.index - st.shown) * (1 - Math.exp(-7 * dt))
+  }
+}
+
+/** Main element and flap layout: the setup on screen during stage 02, easing to the final model after it. */
+export function poseAt(u: number): Pose {
+  const st = setupAt()
+  const w = 1 - smooth(SETUP_KEY + 0.4, SETUP_KEY + 2.5, u)
+  return mixPose(poseFor(SETUPS[st.from], SETUPS[st.to], st.e), w)
+}
 
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
   return t * t * (3 - 2 * t)
-}
-
-/**
- * Step through n options while keyframe `key` is held on screen: hold each,
- * move quickly to the next, then snap to the last and lock. Starts once the
- * camera has arrived (u ≈ key − 0.18) and locks well before it leaves.
- */
-function stepper(u: number, key: number, n: number) {
-  const p = Math.min(1, Math.max(0, (u - (key - 0.18)) / 0.36))
-  const last = n - 1
-  const s = Math.min(1, p / 0.9) * last
-  const j = Math.min(Math.floor(s), last - 1)
-  const f = s - j
-  const e = j === last - 1 ? smooth(0.8, 1, f) : smooth(0.55, 1, f)
-  return { j, e, index: e < 0.5 ? j : j + 1, locked: s >= last }
-}
-
-export interface StepState {
-  index: number // the option currently shown
-  locked: boolean
-}
-
-/** Flap: steps through each studied angle, then clicks to its final setting. */
-export function sweepAt(u: number): StepState & { angle: number } {
-  const steps = [...SWEEP_ANGLES, FLAP_SET]
-  const st = stepper(u, SWEEP_KEY, steps.length)
-  return { index: st.index, locked: st.locked, angle: steps[st.j] + (steps[st.j + 1] - steps[st.j]) * st.e }
-}
-
-/** Airfoil trade study: flips through the candidates and locks on the E423 (last). */
-export function airfoilAt(u: number): StepState & { from: number; to: number; e: number } {
-  const st = stepper(u, AIRFOIL_KEY, AIRFOILS.length)
-  return { index: st.index, locked: st.locked, from: st.j, to: st.j + 1, e: st.e }
 }
 
 /** keyframe pair and eased blend for a scroll position */

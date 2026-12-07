@@ -2,7 +2,8 @@ import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { AIRFOILS, DIP_X, DIP_Y, SECONDARY, SPAN, TERTIARY, type P2 } from './profiles'
-import { airfoilAt, explore, FLAP_SET, num, sample, sweepAt, timeline, type Concept } from './timeline'
+import { airfoilAt, explore, num, poseAt, sample, setupAt, timeline, type Concept } from './timeline'
+import { FLAP_LE, poseMain, type Pose } from './setups'
 
 /*
  * The wing as it stood during the design stages: each element is one body, a
@@ -14,7 +15,6 @@ import { airfoilAt, explore, FLAP_SET, num, sample, sweepAt, timeline, type Conc
  * is textbook, not the team's solver output, and the page says so.
  */
 
-const DEG = Math.PI / 180
 const DIP_MAX = -DIP_Y[0]
 
 // M-centre drop at a span station (0 outside the centre)
@@ -197,7 +197,8 @@ function primary(base: string) {
 }
 
 /** Place the primary's vertices for an airfoil blend and M amount. */
-function shapePrimary(body: Body, ring: P2[], m: number) {
+function shapePrimary(body: Body, ring: P2[], m: number, pose: Pose) {
+  for (let i = 0; i < ring.length; i++) ring[i] = poseMain(ring[i], pose)
   const p = body.geometry.attributes.position as THREE.BufferAttribute
   for (let i = 0; i < p.count; i++) {
     const [z, y] = ring[i % body.n]
@@ -242,7 +243,7 @@ function material(color: string | null) {
 }
 
 // the flap swings about its own leading edge
-export const LE = SECONDARY.reduce((best, p) => (p[0] > best[0] ? p : best), SECONDARY[0])
+export const LE = FLAP_LE
 
 export default function ConceptWing({ colors }: { colors: { primary: string; secondary: string; tertiary: string; wall: string } }) {
   const geo = useMemo(() => {
@@ -299,10 +300,11 @@ export default function ConceptWing({ colors }: { colors: { primary: string; sec
     v.m = THREE.MathUtils.damp(v.m, mTarget, 3, dt)
 
     // airfoil trade study: the primary morphs through the candidates, then locks on the E423
-    const foil = airfoilAt(timeline.u)
-    const shapeKey = `${foil.from}|${foil.to}|${foil.e.toFixed(4)}|${v.m.toFixed(4)}`
+    const foil = airfoilAt()
+    const pose = poseAt(timeline.u)
+    const shapeKey = `${foil.from}|${foil.to}|${foil.e.toFixed(4)}|${v.m.toFixed(4)}|${pose.scale.toFixed(4)}|${pose.mainRot.toFixed(4)}`
     if (shapeKey !== lastShape.current && v.pri > 0.002) {
-      shapePrimary(geo.pri, foilRing(foil.from, foil.to, foil.e, ring.current), v.m)
+      shapePrimary(geo.pri, foilRing(foil.from, foil.to, foil.e, ring.current), v.m, pose)
       lastShape.current = shapeKey
     }
 
@@ -313,11 +315,14 @@ export default function ConceptWing({ colors }: { colors: { primary: string; sec
       lastPaint.current = paintKey
     }
 
-    // flap sweep: rotate the secondary about its leading edge
-    const sw = sweepAt(timeline.u)
-    if (flap.current) flap.current.rotation.x = (sw.angle - FLAP_SET) * DEG
+    // two-element setups: place the flap where each setup put it
+    if (flap.current) {
+      flap.current.position.set(0, pose.flapLE[1], pose.flapLE[0])
+      flap.current.rotation.x = pose.flapRot
+    }
 
     // flash an element green when its study locks in
+    const sw = setupAt()
     if (foil.locked && !locks.current.foil && timeline.u < 2) flash.current.pri = 1
     if (sw.locked && !locks.current.flap && timeline.u < 3) flash.current.sec = 1
     locks.current.foil = foil.locked

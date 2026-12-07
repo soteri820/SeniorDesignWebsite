@@ -235,8 +235,12 @@ function PhotoRing({ hiRes }: { hiRes: boolean }) {
   const stepAngle = useMemo(
     () =>
       buildSteps.map((_, si) => {
-        const idx = items.map((it, i) => (it.step === si ? i : -1)).filter((i) => i >= 0)
-        return items[idx[Math.floor(idx.length / 2)]].ang
+        // a step without photos yet faces the nearest earlier step that has some
+        for (let st = si; st >= 0; st--) {
+          const idx = items.map((it, i) => (it.step === st ? i : -1)).filter((i) => i >= 0)
+          if (idx.length) return items[idx[Math.floor(idx.length / 2)]].ang
+        }
+        return 0
       }),
     [items],
   )

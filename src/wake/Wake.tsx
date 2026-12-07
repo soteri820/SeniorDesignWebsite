@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import WakeScene from './WakeScene'
-import { AIRFOIL_KEY, explore, keys, SWEEP_KEY, timeline } from './timeline'
-import StudyReadout, { SweepCheck } from './SweepReadout'
+import { AIRFOIL_KEY, explore, keys, SETUP_KEY, studies, tickStudies, timeline, type Study } from './timeline'
+import StudyReadout, { SweepCheck, useFrameLoop } from './SweepReadout'
 import FieldLegend from './FieldLegend'
-import { buildSteps, evolution, partCount, project, specs, videos } from '../content'
+import { bom, buildSteps, evolution, partCount, project, specs } from '../content'
 import './wake.css'
 
 
@@ -16,6 +16,10 @@ function hasWebGL() {
   }
 }
 
+const money = (n: number) => `$${n.toFixed(2)}`
+const BOM_TOTAL = bom.reduce((t, b) => t + b.qty * b.unit, 0)
+const BUDGET_KEY = 14 + buildSteps.length
+
 const verdictWord = { carried: 'Carried forward', revised: 'Redesign', final: 'Locked' } as const
 
 export default function Wake() {
@@ -24,6 +28,8 @@ export default function Wake() {
   const [explode, setExplode] = useState(0)
   // what is switched on while exploring: the model, the photo wheel, the fiberglass
   const [layers, setLayers] = useState({ model: true, photos: true, glass: true })
+  // the explore panel can go see-through so it doesn't cover the view
+  const [ghost, setGhost] = useState(false)
   const toggle = useCallback((key: 'model' | 'photos' | 'glass') => {
     explore[key] = !explore[key]
     explore.fly = null
@@ -57,6 +63,7 @@ export default function Wake() {
       if (e.key === 'Escape') exitExplore()
       const key = ({ m: 'model', p: 'photos', g: 'glass' } as const)[e.key.toLowerCase()]
       if (key && !e.ctrlKey && !e.metaKey && !e.altKey) toggle(key)
+      if (e.key.toLowerCase() === 't' && !e.ctrlKey && !e.metaKey && !e.altKey) setGhost((g) => !g)
     }
     window.addEventListener('keydown', onKey)
     return () => {
@@ -96,13 +103,96 @@ export default function Wake() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
+  // trade studies: animate them every frame
+  const lastFrame = useRef(0)
+  useFrameLoop(() => {
+    const now = performance.now()
+    const dt = lastFrame.current ? Math.min(0.1, (now - lastFrame.current) / 1000) : 0
+    lastFrame.current = now
+    tickStudies(timeline.u, dt)
+  })
+
+  // ...and while one is on screen, hold the page: the wheel, a swipe or the arrow
+  // keys step through its options instead, until the last one locks in
+  useEffect(() => {
+    if (!gl) return
+    let acc = 0
+    let lastStep = 0
+    let touchY = 0
+    const THRESHOLD = 50
+    const active = () => Object.values(studies).find((st) => Math.abs(timeline.u - st.key) < 0.3)
+    const centre = (st: Study) => {
+      const el = secs.current[st.key]
+      return el.offsetTop + el.offsetHeight / 2 - window.innerHeight / 2
+    }
+    /** Use a scroll input to step; returns false when the page should scroll as normal. */
+    const step = (amount: number) => {
+      const st = active()
+      if (!st || explore.on || amount === 0) return false
+      const dir = Math.sign(amount)
+      const now = performance.now()
+      // let the reader leave: forward once the choice has locked (after a beat), back from the first option
+      if (dir > 0 && st.index === st.n - 1 && now - st.lockedAt > 700) return false
+      if (dir < 0 && st.index === 0) return false
+      const target = centre(st)
+      if (Math.abs(window.scrollY - target) > 2) window.scrollTo({ top: target, behavior: 'smooth' })
+      if (Math.sign(acc) !== dir) acc = 0
+      acc += amount
+      if (Math.abs(acc) >= THRESHOLD && now - lastStep > 260) {
+        st.index = Math.min(st.n - 1, Math.max(0, st.index + dir))
+        if (st.index === st.n - 1) st.lockedAt = now
+        acc = 0
+        lastStep = now
+      }
+      return true
+    }
+    const onWheel = (e: WheelEvent) => {
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1
+      if (step(e.deltaY * unit)) e.preventDefault()
+    }
+    const onTouchStart = (e: TouchEvent) => {
+      touchY = e.touches[0].clientY
+    }
+    const onTouchMove = (e: TouchEvent) => {
+      const y = e.touches[0].clientY
+      if (step((touchY - y) * 1.4)) e.preventDefault()
+      touchY = y
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      const fwd = e.key === 'ArrowDown' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey)
+      const back = e.key === 'ArrowUp' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey)
+      if ((fwd || back) && step((fwd ? 1 : -1) * THRESHOLD)) e.preventDefault()
+    }
+    window.addEventListener('wheel', onWheel, { passive: false })
+    window.addEventListener('touchstart', onTouchStart, { passive: true })
+    window.addEventListener('touchmove', onTouchMove, { passive: false })
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('wheel', onWheel)
+      window.removeEventListener('touchstart', onTouchStart)
+      window.removeEventListener('touchmove', onTouchMove)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [gl])
+
   const reg = (i: number) => (el: HTMLElement | null) => {
     if (el) secs.current[i] = el
   }
 
   const stageIdx = k >= 1 && k <= 12 ? k - 1 : -1
   const buildIdx = k >= 14 && k < 14 + buildSteps.length ? k - 14 : -1
-  const chapter = exploring ? 'Explore' : k === 0 ? 'Intro' : stageIdx >= 0 ? 'Design' : k >= 13 && k < 22 ? 'Build' : 'Finish'
+  const chapter = exploring
+    ? 'Explore'
+    : k === 0
+      ? 'Intro'
+      : stageIdx >= 0
+        ? 'Design'
+        : k >= 13 && k < BUDGET_KEY
+          ? 'Build'
+          : k === BUDGET_KEY
+            ? 'Budget'
+            : 'Finish'
   const inBuild = k >= 13 && k < 14 + buildSteps.length
   const canExplore = gl && k >= 13
 
@@ -137,10 +227,19 @@ export default function Wake() {
         </button>
       )}
       {exploring && (
-        <div className="wk-explore" role="group" aria-label="3D view controls">
-          <p className="wk-explore__hint">
-            Drag to rotate · Scroll to zoom · Right-drag to pan · Double-click a photo to fly to it
-          </p>
+        <div className={`wk-explore ${ghost ? 'wk-explore--ghost' : ''}`} role="group" aria-label="3D view controls">
+          <div className="wk-explore__head">
+            <span>View</span>
+            <button
+              type="button"
+              className="wk-explore__ghost"
+              aria-pressed={ghost}
+              title="Make this panel see-through (T)"
+              onClick={() => setGhost((g) => !g)}
+            >
+              {ghost ? 'Solid' : 'See-through'} <kbd>T</kbd>
+            </button>
+          </div>
           <div className="wk-explore__row wk-explore__layers">
             {(
               [
@@ -161,7 +260,7 @@ export default function Wake() {
               </button>
             ))}
           </div>
-          <div className="wk-explore__row">
+          <div className="wk-explore__row wk-explore__end">
             <label className="wk-explore__slider">
               <span>Explode</span>
               <input
@@ -176,10 +275,13 @@ export default function Wake() {
                 }}
               />
             </label>
-            <button type="button" onClick={exitExplore}>
+            <button type="button" className="wk-explore__back" onClick={exitExplore}>
               Back to the story <kbd>Esc</kbd>
             </button>
           </div>
+          <p className="wk-explore__hint">
+            Drag to rotate · Scroll to zoom · Right-drag to pan · Double-click a photo to fly to it
+          </p>
         </div>
       )}
 
@@ -205,7 +307,7 @@ export default function Wake() {
         </section>
 
         {evolution.map((s, i) => (
-          <section key={s.id} ref={reg(i + 1)} className={`wk-sec wk-stage ${i + 1 === SWEEP_KEY || i + 1 === AIRFOIL_KEY ? 'wk-stage--sweep' : ''}`}>
+          <section key={s.id} ref={reg(i + 1)} className="wk-sec wk-stage">
             <div className="wk-stage__col">
               <article className={`wk-card wk-card--${s.verdict}`}>
                 <div className="wk-card__top">
@@ -214,8 +316,22 @@ export default function Wake() {
                 </div>
                 <h2>{s.title}</h2>
                 <p>{s.finding}</p>
+                {s.dims && (
+                  <div className="wk-dims">
+                    <p className="wk-dims__title">{s.dims.title}</p>
+                    <dl>
+                      {s.dims.rows.map(([label, value]) => (
+                        <div key={label}>
+                          <dt>{label}</dt>
+                          <dd>{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    {s.dims.note && <p className="wk-dims__note">{s.dims.note}</p>}
+                  </div>
+                )}
                 {i + 1 === AIRFOIL_KEY && <StudyReadout study="airfoil" />}
-                {i + 1 === SWEEP_KEY && <StudyReadout study="sweep" />}
+                {i + 1 === SETUP_KEY && <StudyReadout study="setup" />}
                 <p className="wk-card__call">
                   <b>{verdictWord[s.verdict]}</b>
                   {s.decision}
@@ -264,6 +380,7 @@ export default function Wake() {
               </div>
               <h2>{b.title}</h2>
               <p>{b.body}</p>
+              {b.photos.length > 0 && (
               <div className="wk-card__strip">
                 {b.photos.map((p) => (
                   <a key={p.src} href={p.src} target="_blank" rel="noreferrer" title={p.caption}>
@@ -271,25 +388,57 @@ export default function Wake() {
                   </a>
                 ))}
               </div>
+              )}
             </article>
           </section>
         ))}
 
-        <section ref={reg(14 + buildSteps.length)} className="wk-sec wk-finale">
+        <section ref={reg(BUDGET_KEY)} className="wk-sec wk-budget">
+          <article className="wk-card wk-card--budget">
+            <div className="wk-card__top">
+              <span className="wk-card__n">$</span>
+              <span className="wk-card__when">Bill of materials</span>
+            </div>
+            <h2>What it cost</h2>
+            <p>Everything bought for the build, from the cloth and resin to the rod and plate stock: {money(BOM_TOTAL)} in all.</p>
+            <div className="wk-bom" role="region" aria-label="Bill of materials" tabIndex={0}>
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Material</th>
+                    <th scope="col">Supplier</th>
+                    <th scope="col" className="num">Qty</th>
+                    <th scope="col" className="num">Unit</th>
+                    <th scope="col" className="num">Cost</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {bom.map((b) => (
+                    <tr key={b.item}>
+                      <th scope="row">{b.item}</th>
+                      <td>{b.supplier}</td>
+                      <td className="num">{b.qty}</td>
+                      <td className="num">{money(b.unit)}</td>
+                      <td className="num">{money(b.qty * b.unit)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <th scope="row" colSpan={4}>Total</th>
+                    <td className="num">{money(BOM_TOTAL)}</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <section ref={reg(BUDGET_KEY + 1)} className="wk-sec wk-finale">
           <h2>Front Wing</h2>
           <p className="wk-finale__by">
             {project.year} {project.team} Senior Design · {project.club}
           </p>
-          <div className="wk-finale__videos">
-            <figure>
-              <video src={videos.iso} controls muted loop playsInline preload="metadata" />
-              <figcaption>The Oct 31 assembly in SolidWorks, isometric</figcaption>
-            </figure>
-            <figure>
-              <video src={videos.front} controls muted loop playsInline preload="metadata" />
-              <figcaption>Front</figcaption>
-            </figure>
-          </div>
           <p className="wk-finale__note">Every CFD image is the team’s own Ansys Fluent output.</p>
         </section>
       </main>

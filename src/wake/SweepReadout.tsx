@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'react'
 import { AIRFOILS } from './profiles'
-import { AIRFOIL_KEY, airfoilAt, FLAP_SET, SWEEP_ANGLES, SWEEP_KEY, sweepAt, timeline, type StepState } from './timeline'
+import { AIRFOIL_KEY, airfoilAt, SETUP_KEY, setupAt, timeline, type StepState } from './timeline'
+import { SETUPS } from './setups'
 
 /*
- * Scroll-driven trade studies, read out in the page: the airfoil candidates
- * (stage 01) and the flap angle sweep (stage 02). Both follow the scroll
- * position every frame and write straight to the DOM (no React renders).
+ * The trade studies, read out in the page: the airfoil candidates (stage 01)
+ * and the two-element setups (stage 02). Both follow the study state every
+ * frame and write straight to the DOM (no React renders).
  */
 
 export function useFrameLoop(fn: () => void) {
@@ -27,17 +28,17 @@ export function useFrameLoop(fn: () => void) {
 interface Study {
   label: string
   aria: string
-  at: (u: number) => StepState
+  at: () => StepState
   /** option labels; the last one is the choice it locks on */
   options: string[]
-  /** shown under the value for the current option */
+  /** shown beside the value for the current option */
   detail?: (i: number) => string
-  /** the final option is not part of the strip (the flap's set angle) */
-  hideLast?: boolean
+  /** a line under the strip describing the current option */
+  params?: (i: number) => string
   done: string
 }
 
-const studies: Record<'airfoil' | 'sweep', Study> = {
+const studies: Record<'airfoil' | 'setup', Study> = {
   airfoil: {
     label: 'Profile',
     aria: 'Airfoils compared in the 2D trade study',
@@ -46,13 +47,17 @@ const studies: Record<'airfoil' | 'sweep', Study> = {
     detail: (i) => `|CL/CD| ${AIRFOILS[i].ld.toFixed(1)}`,
     done: 'Chosen',
   },
-  sweep: {
-    label: 'Flap angle',
-    aria: 'Angles studied in the 2D sweep',
-    at: sweepAt,
-    options: [...SWEEP_ANGLES, FLAP_SET].map((a) => `${a}°`),
-    hideLast: true,
-    done: 'Set',
+  setup: {
+    label: 'Setup',
+    aria: 'Two-element setups from the weekly notes',
+    at: setupAt,
+    options: SETUPS.map((s) => String(s.n)),
+    detail: (i) => `${SETUPS[i].df} N down · ${SETUPS[i].drag} N drag`,
+    params: (i) => {
+      const s = SETUPS[i]
+      return `Main ${s.mainChord} mm at ${s.mainAoa}°, flap 200 mm at ${s.secAoa}°. Flap ${s.dist} mm behind the main leading edge, ${s.gap} mm above its trailing edge.`
+    },
+    done: 'Carried forward',
   },
 }
 
@@ -62,22 +67,23 @@ export default function StudyReadout({ study }: { study: keyof typeof studies })
   const root = useRef<HTMLDivElement>(null)
   const value = useRef<HTMLSpanElement>(null)
   const detail = useRef<HTMLSpanElement>(null)
+  const params = useRef<HTMLParagraphElement>(null)
   const last = useRef('')
   useFrameLoop(() => {
-    const st = s.at(timeline.u)
+    const st = s.at()
     const key = `${st.index}${st.locked}`
     if (key === last.current || !root.current || !value.current) return
     last.current = key
     root.current.dataset.locked = String(st.locked)
     value.current.textContent = s.options[st.index]
     if (detail.current && s.detail) detail.current.textContent = s.detail(st.index)
+    if (params.current && s.params) params.current.textContent = s.params(st.index)
     root.current.querySelectorAll<HTMLElement>('[data-i]').forEach((el) => {
       const i = Number(el.dataset.i)
       el.dataset.on = String(!st.locked && i === st.index)
       el.dataset.done = String(st.locked || i < st.index)
     })
   })
-  const strip = s.hideLast ? s.options.slice(0, -1) : s.options
   return (
     <div ref={root} className={`wk-sweep wk-sweep--${study}`} data-locked="false" aria-live="polite">
       <div className="wk-sweep__head">
@@ -95,12 +101,20 @@ export default function StudyReadout({ study }: { study: keyof typeof studies })
         </span>
       </div>
       <ol className="wk-sweep__steps" aria-label={s.aria}>
-        {strip.map((o, i) => (
+        {s.options.map((o, i) => (
           <li key={o} data-i={i}>
             {o}
           </li>
         ))}
       </ol>
+      {s.params && (
+        <p ref={params} className="wk-sweep__params">
+          {s.params(0)}
+        </p>
+      )}
+      <p className="wk-sweep__hint" aria-hidden="true">
+        Scroll to step through · the page waits
+      </p>
     </div>
   )
 }
@@ -113,9 +127,9 @@ export function SweepCheck() {
   useFrameLoop(() => {
     for (const [key, at] of [
       [AIRFOIL_KEY, airfoilAt],
-      [SWEEP_KEY, sweepAt],
+      [SETUP_KEY, setupAt],
     ] as const) {
-      const locked = at(timeline.u).locked
+      const locked = at().locked
       // only flash while that stage is on screen, not when jumping past it
       if (locked && !was.current[key] && timeline.u < key + 0.6 && el.current) {
         const node = el.current

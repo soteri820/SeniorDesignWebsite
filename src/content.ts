@@ -33,6 +33,13 @@ export interface Figure {
   kind: 'cfd' | 'cad' | 'photo'
 }
 
+/** A labelled list of dimensions, shown in a stage card. */
+export interface Dims {
+  title: string
+  note?: string
+  rows: [string, string][]
+}
+
 export interface Stage {
   id: string
   n: string
@@ -42,6 +49,7 @@ export interface Stage {
   decision: string
   verdict: 'carried' | 'revised' | 'final'
   figures: Figure[]
+  dims?: Dims
 }
 
 export const evolution: Stage[] = [
@@ -62,14 +70,14 @@ export const evolution: Stage[] = [
   {
     id: 'flap',
     n: '02',
-    when: 'Spring 2026',
-    title: 'Flap angle sweep',
+    when: 'Mar 24 – Apr 23',
+    title: 'Two-element setups',
     finding:
-      'With the pair chosen, the second element was swept from 10° down to 4° to watch the slot flow between the two elements.',
-    decision: 'The S1223 flap was settled at 15°. The deck credits it with about 30 N per metre of span.',
+      'With the pair chosen, ten setups placed a 200 mm S1223 behind the E423. They varied the flap’s height above the main element’s trailing edge (0–20 mm), the distance between leading edges (200–300 mm), the main chord (305–355 mm) and both angles of attack, and logged downforce and drag for each.',
+    decision: 'Setup 9 was carried forward: a 355 mm main element at −5° and the flap at −15°, 300 mm behind it and 10 mm above its trailing edge. The deck credits the flap with about 30 N per metre of span.',
     verdict: 'carried',
     figures: [
-      { src: cfd('a3_2d_second-element-aoa-sweep-10-to-4deg'), caption: 'Two-element section, flap at 10, 9, 8, 6, 5 and 4°. Circles mark the slot flow.', kind: 'cfd' },
+      { src: cfd('a3_2d_second-element-aoa-sweep-10-to-4deg'), caption: 'Setups 10, 9, 8, 6, 5 and 4: the two-element section. Circles mark the slot flow.', kind: 'cfd' },
     ],
   },
   {
@@ -113,8 +121,23 @@ export const evolution: Stage[] = [
       'Setup 11 fixed the element spacing and put a Hoosier 16×7.5 tire in the domain. The low-velocity wake still hit the tire.',
     decision: 'Two elements are not enough to clear the tire. A third element is needed.',
     verdict: 'revised',
+    dims: {
+      title: 'Setup 11 layout, kept for the final wing',
+      note: 'From the team’s dimensioned sketch in the weekly notes. Only the third element’s angle changed afterwards, in Setup 12.',
+      rows: [
+        ['Main element', 'E423, 355 mm chord, −5°'],
+        ['Second element', 'S1223, 200 mm chord, −15°. Leading edge 300 mm behind the main element’s, 10 mm above it (to the foil’s lowest point)'],
+        ['Third element', 'S1223, 100 mm chord, −30° here, −45° from Setup 12. Leading edge 480 mm behind the main element’s, 10 mm above the second (to the foil’s bottom)'],
+        ['Element stack', '570 ± 0.5 mm, front to back'],
+        ['Endplates', '575 × 240 mm, 5 mm thick at most'],
+        ['Outer bay', '525 mm between plates'],
+        ['M-centre', '312 mm, fin to fin'],
+        ['Half span', '686 mm, so 1372 mm across the car'],
+      ],
+    },
     figures: [
       { src: cfd('c1_2d_two-element-with-tire-velocity'), caption: 'E423 + S1223 ahead of the tire (circle). The wake is still striking it.', kind: 'cfd' },
+      { src: cad('setup11-sketch'), caption: 'The Setup 11 sketch from the weekly notes: chords, angles, spacing and the overall envelope.', kind: 'cad' },
       { src: cfd('c2_3d_two-element-s1223-flap-velocity-pathlines'), caption: '3D pathlines over the two-element wing with the 15° S1223 flap.', kind: 'cfd' },
     ],
   },
@@ -331,14 +354,47 @@ export const buildSteps: BuildStep[] = [
     id: 'assemble',
     n: 'B8',
     when: 'Dec 4 – 7',
-    title: 'Final assembly and paint',
-    body: 'On Dec 4 the primary elements were clamped to the centre and inner walls so everything cured in alignment. Final assembly and spray paint followed on Dec 7.',
+    title: 'Final assembly',
+    body: 'On Dec 4 the primary elements were clamped to the centre and inner walls so everything cured in alignment. Final assembly followed on Dec 7.',
     photos: [
       { src: build('img_3844'), caption: 'The final bond, clamped to hold alignment while it cures.' },
       { src: build('img_1248'), caption: 'The finished subassemblies.' },
       { src: build('img_3913'), caption: 'Done, at the fume hood.' },
     ],
   },
+  {
+    id: 'paint',
+    n: 'B9',
+    when: 'Dec 7',
+    title: 'Paint',
+    body: 'Until paint, the bright print colours still showed through the glass. The wing went back into the fume hood on Dec 7 and was sprayed with Rust-Oleum 2X Ultra Cover paint and primer.',
+    photos: [
+      { src: build('paint_1275'), caption: 'Before paint: the wrapped wing, print colours still showing through the glass.' },
+      { src: build('paint_1279'), caption: 'Spraying in the fume hood with Rust-Oleum 2X Ultra Cover paint and primer.' },
+      { src: build('paint_1276'), caption: 'A coat going on in the fume hood.' },
+    ],
+  },
+]
+
+/* Bill of materials: what the build cost, item by item. */
+export interface BomItem {
+  item: string
+  supplier: string
+  qty: number
+  unit: number
+}
+
+export const bom: BomItem[] = [
+  { item: '1 oz plain-weave fiberglass cloth, 40 in × 10 yd', supplier: 'National Balsa', qty: 2, unit: 54.99 },
+  { item: '3/16 × 36 in birch hardwood dowels', supplier: 'National Balsa', qty: 20, unit: 0.74 },
+  { item: '13 oz Bob Smith epoxy, 20 min Finish-Cure', supplier: 'National Balsa', qty: 2, unit: 44.99 },
+  { item: 'J-B Weld fiberglass resin, 1 qt', supplier: 'Home Depot', qty: 2, unit: 29.98 },
+  { item: 'J-B Weld Original Cold Weld 2-part epoxy syringe', supplier: 'Home Depot', qty: 3, unit: 7.68 },
+  { item: 'Everbilt 1/4 in × 3 ft aluminium solid round rod', supplier: 'Home Depot', qty: 12, unit: 6.5 },
+  { item: 'Falken Design aluminium composite (ACM) sheet, 36 × 36 × 1/8 in, white', supplier: 'Home Depot', qty: 1, unit: 69.93 },
+  { item: '3M Max Strength spray', supplier: 'Lowes', qty: 1, unit: 18.98 },
+  { item: '9/32 in B+G drill bit', supplier: 'Lowes', qty: 1, unit: 5.98 },
+  { item: 'Aluminium sheet, 36 × 36 × 1/8 in', supplier: 'Amazon', qty: 1, unit: 97.0 },
 ]
 
 export const videos = {

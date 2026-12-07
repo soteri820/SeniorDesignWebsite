@@ -1,9 +1,10 @@
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
-import { dip, foilRing, LE, rainbow, RING } from './ConceptWing'
+import { dip, foilRing, rainbow, RING } from './ConceptWing'
 import { SECONDARY, SPAN, TERTIARY, type P2 } from './profiles'
-import { airfoilAt, explore, FLAP_SET, num, sample, sweepAt, timeline } from './timeline'
+import { airfoilAt, explore, num, poseAt, sample, timeline } from './timeline'
+import { poseFlap, poseMain, type Pose } from './setups'
 
 /*
  * Illustrative flow trails for the CFD stages: streamlines that run back along
@@ -16,7 +17,6 @@ import { airfoilAt, explore, FLAP_SET, num, sample, sweepAt, timeline } from './
  * (stages 01–02, which were 2D studies). rake 1: lines across the whole span.
  */
 
-const DEG = Math.PI / 180
 const NZ = 120
 const Z_IN = 1.0
 const Z_OUT = -1.75
@@ -60,16 +60,8 @@ function addProfile(e: Envelope, pts: P2[]) {
   }
 }
 
-function rotateFlap(angle: number, out: P2[]) {
-  const a = (angle - FLAP_SET) * DEG
-  const c = Math.cos(a)
-  const s = Math.sin(a)
-  SECONDARY.forEach(([z, y], i) => {
-    const dz = z - LE[0]
-    const dy = y - LE[1]
-    // same as the flap group's rotation about x
-    out[i] = [LE[0] + dy * s + dz * c, LE[1] + dy * c - dz * s]
-  })
+function placeFlap(pose: Pose, out: P2[]) {
+  SECONDARY.forEach((p, i) => (out[i] = poseFlap(p, pose)))
   return out
 }
 
@@ -158,15 +150,16 @@ export default function Flow({ tire }: { tire: { x: number; y: number; z: number
     const hasSec = num(s, (k) => k.concept.sec) > 0.5
     const hasTer = num(s, (k) => k.concept.ter) > 0.5
     const tires = num(s, (k) => k.tire) > 0.5
-    const foil = airfoilAt(timeline.u)
-    const sw = sweepAt(timeline.u)
-    const key = [lift, arch, rake, m, foil.from, foil.e, sw.angle].map((v) => v.toFixed(3)).join('|') + `${hasSec}${hasTer}${tires}`
+    const foil = airfoilAt()
+    const pose = poseAt(timeline.u)
+    const key = [lift, arch, rake, m, foil.from, foil.e, pose.scale, pose.mainRot, pose.flapRot, pose.flapLE[0], pose.flapLE[1]].map((v) => v.toFixed(3)).join('|') + `${hasSec}${hasTer}${tires}`
     if (key === last.current) return
     last.current = key
 
     const { outer, centre, ys, tmp, col } = work
     const pri = foilRing(foil.from, foil.to, foil.e, work.ring)
-    const flap = rotateFlap(sw.angle, work.flap)
+    for (let i = 0; i < pri.length; i++) pri[i] = poseMain(pri[i], pose)
+    const flap = placeFlap(pose, work.flap)
     clear(outer)
     clear(centre)
     addProfile(outer, pri)
