@@ -34,7 +34,7 @@ The site shows the full trail from simulation to hardware: each geometry change 
 
 - **Stack:** the existing Vite + React 19 + TypeScript project, with @react-three/fiber, drei, three and framer-motion already installed.
 - **Deployment:** a fully static build (`vite build` → `dist/`), likely deployed on fly.io behind a small static file server. No backend, no runtime API calls, no CDN-loaded assets. Everything ships from `dist/`.
-- **3D model pipeline:** SolidWorks 2026 (installed locally) is driven headlessly to export the final assembly as STL. `tools/stl_to_glb.py` then packs the parts into `public/models/wing.glb`: 54 named parts, about 1 MB.
+- **3D model pipeline:** SolidWorks 2026 (installed locally) is driven headlessly to export the final assembly as STL. `tools/stl_to_glb.py` then packs the parts into `public/models/wing.glb`: 55 named parts, about 1 MB. The export only has the outer-section ribs on one side; the site mirrors those 6, so the model shows 61 parts.
 - **3D geometry:** the user will export the final assembly (SD_Assem_12_1) from SolidWorks as one STL/GLB per part. The exploded view and rotatable view use that real geometry. Until those files arrive, a placeholder stands in and is clearly swappable.
 - **Project name:** "2026 Team 5 Senior Design Project: City College Formula Racing, Front Wing". The team is Team 5 (2026). The car belongs to City College Formula Racing (the FSAE club).
 - **Individual team member names:** *open.* Not yet provided; don't invent them.

@@ -1,10 +1,14 @@
-import { Suspense, useMemo, useRef } from 'react'
+import { Suspense, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Environment, Html, Lightformer, useTexture } from '@react-three/drei'
+import { Environment, Html, Lightformer, OrbitControls, useTexture } from '@react-three/drei'
 import { useWingParts, type Category } from '../three/WingModel'
 import { buildSteps } from '../content'
-import { keys, thumb, timeline, type Key, type V3 } from './timeline'
+import ConceptWing from './ConceptWing'
+import Flow from './Flow'
+import { frame } from './fit'
+import { LAYERS, layerWrap, makeSkin } from './layup'
+import { explore, keys, num, sample, thumb, timeline, type V3 } from './timeline'
 
 // front tires, placed where the team's CFD domain put them
 const TIRE = { x: 0.6, y: 0.2, z: -0.72, r: 0.2, w: 0.19 }
@@ -15,7 +19,7 @@ const COLORS: Record<Category, string> = {
   tertiary: '#2b4be0',
   center: '#f08a9a',
   rib: '#c9ced3',
-  wall: '#24272a',
+  wall: '#cbbcf0', // City College lavender
   dowel: '#9aa1a8',
 }
 
@@ -25,16 +29,6 @@ const smooth = (a: number, b: number, x: number) => {
 }
 const lerp3 = (a: V3, b: V3, t: number, out: THREE.Vector3) =>
   out.set(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t)
-
-/** keyframe pair and eased blend for the current scroll position */
-function sample(u: number): { a: Key; b: Key; t: number; k: number } {
-  const n = keys.length - 1
-  const c = THREE.MathUtils.clamp(u, 0, n)
-  const k = Math.min(Math.floor(c), n - 1)
-  // hold each keyframe while it is being read, move between them
-  return { a: keys[k], b: keys[k + 1], t: smooth(0.28, 0.82, c - k), k }
-}
-const num = (s: ReturnType<typeof sample>, f: (k: Key) => number) => f(s.a) + (f(s.b) - f(s.a)) * s.t
 
 /* ---------------- camera ---------------- */
 // the canvas sits under the story, so read the pointer from the window
@@ -52,10 +46,39 @@ function Rig() {
   const tl = useMemo(() => new THREE.Vector3(), [])
   const pointer = useRef({ x: 0, y: 0 })
   const orbit = useRef(0)
+  const controls = useThree((st) => st.controls) as unknown as { target: THREE.Vector3 } | null
+  const was = useRef(false)
   useFrame((_, dt) => {
+    const cam = camera as THREE.PerspectiveCamera
+    // explore mode: OrbitControls owns the camera; hand it over and take it back smoothly
+    if (explore.on) {
+      if (!was.current) {
+        was.current = true
+        controls?.target.copy(look)
+        if (cam.view) cam.clearViewOffset()
+      }
+      // double-click flight: ease the orbit camera to the requested view
+      const fly = explore.fly
+      if (fly && controls) {
+        tp.set(...fly.pos)
+        tl.set(...fly.look)
+        const k = 1 - Math.exp(-4 * dt)
+        camera.position.lerp(tp, k)
+        controls.target.lerp(tl, k)
+        if (camera.position.distanceTo(tp) < 0.005) explore.fly = null
+      }
+      return
+    }
+    if (was.current) {
+      was.current = false
+      pos.copy(camera.position)
+      if (controls) look.copy(controls.target)
+    }
     const s = sample(timeline.u)
     lerp3(s.a.cam, s.b.cam, s.t, tp)
     lerp3(s.a.look, s.b.look, s.t, tl)
+    // design stages: keep the model at the same share of the screen as parts are added
+    frame(s.a, s.b, s.t, cam, tp, tl)
     // a little parallax from the pointer, and a slow drift in the finale
     pointer.current.x = THREE.MathUtils.damp(pointer.current.x, mouse.x, 2, dt)
     pointer.current.y = THREE.MathUtils.damp(pointer.current.y, mouse.y, 2, dt)
@@ -80,7 +103,6 @@ function Rig() {
     camera.position.copy(pos)
     camera.lookAt(look)
     // the story cards sit on the left: frame the subject right of centre on wide screens
-    const cam = camera as THREE.PerspectiveCamera
     if (size.width > 900) cam.setViewOffset(size.width, size.height, -size.width * 0.13, 0, size.width, size.height)
     else if (cam.view) cam.clearViewOffset()
   })
@@ -93,12 +115,24 @@ function Wing() {
   const refs = useRef<(THREE.Mesh | null)[]>([])
   const appear = useRef(parts.map(() => 1))
   const ex = useRef(0)
+  const wrap = useRef(0)
+  // two layers of fiberglass cloth over every element part (not ribs, walls or dowels)
+  const skins = useMemo(
+    () =>
+      parts.map((p) =>
+        p.category === 'primary' || p.category === 'secondary' || p.category === 'tertiary' || p.category === 'center'
+          ? Array.from({ length: LAYERS }, (_, l) => makeSkin(p.geometry, l))
+          : [],
+      ),
+    [parts],
+  )
   const materials = useMemo(
     () =>
       parts.map(
         (p) =>
           new THREE.MeshStandardMaterial({
-            color: COLORS[p.category],
+            // the middle printed section is a shade lighter, so the three prints read as separate parts
+            color: new THREE.Color(COLORS[p.category]).offsetHSL(0, 0, p.section === 1 ? 0.09 : 0),
             roughness: 0.38,
             metalness: p.category === 'rib' || p.category === 'dowel' ? 0.85 : 0,
             transparent: true,
@@ -108,12 +142,17 @@ function Wing() {
   )
   useFrame((_, dt) => {
     const s = sample(timeline.u)
-    ex.current = THREE.MathUtils.damp(ex.current, num(s, (k) => k.explode), 4, dt)
-    const wire = num(s, (k) => k.wire)
+    const exTarget = explore.on ? explore.explode : num(s, (k) => k.explode)
+    ex.current = THREE.MathUtils.damp(ex.current, exTarget, 4, dt)
+    const wire = explore.on ? 0 : num(s, (k) => k.wire)
+    // the layup is triggered, not scrubbed: once past the threshold it plays through at its own pace
+    const wrapTarget = explore.on ? (explore.model && explore.glass ? 1 : 0) : num(s, (k) => k.wrap) > 0.5 ? 1 : 0
+    const rate = wrapTarget > wrap.current ? 0.42 : 1.4
+    wrap.current += THREE.MathUtils.clamp(wrapTarget - wrap.current, -rate * dt, rate * dt)
     parts.forEach((p, i) => {
       const m = refs.current[i]
       if (!m) return
-      const target = (s.a.show.includes(p.category) ? 1 - s.t : 0) + (s.b.show.includes(p.category) ? s.t : 0)
+      const target = explore.on ? (explore.model ? 1 : 0) : (s.a.show.includes(p.category) ? 1 - s.t : 0) + (s.b.show.includes(p.category) ? s.t : 0)
       // stagger arrivals by row so parts fly in one after another
       appear.current[i] = THREE.MathUtils.damp(appear.current[i], target, 3 + p.delay * 4, dt)
       const a = appear.current[i]
@@ -125,12 +164,20 @@ function Wing() {
       mat.opacity = a
       mat.wireframe = wire > 0.5
       mat.depthWrite = a > 0.95
+      skins[i].forEach((sk, l) => {
+        sk.uniforms.uWrap.value = layerWrap(wrap.current, l) * a
+        sk.uniforms.uTime.value += dt
+      })
     })
   })
   return (
     <group>
       {parts.map((p, i) => (
-        <mesh key={p.name} ref={(m) => { refs.current[i] = m }} geometry={p.geometry} material={materials[i]} />
+        <mesh key={p.name} ref={(m) => { refs.current[i] = m }} geometry={p.geometry} material={materials[i]}>
+          {skins[i].map((sk, l) => (
+            <mesh key={l} geometry={sk.geometry} material={sk.material} renderOrder={3 + l} frustumCulled={false} />
+          ))}
+        </mesh>
       ))}
     </group>
   )
@@ -162,65 +209,15 @@ function Tires() {
   )
 }
 
-/* ---------------- CFD plates hanging in the flow ---------------- */
-function CfdPlates() {
-  const stages = useMemo(() => keys.map((k, i) => ({ k, i })).filter((x) => x.k.cfd), [])
-  const textures = useTexture(stages.map((s) => s.k.cfd!))
-  const plates = useMemo(
-    () =>
-      stages.map(({ k, i }, j) => {
-        const cam = new THREE.Vector3(...k.cam)
-        const look = new THREE.Vector3(...k.look)
-        const fwd = look.clone().sub(cam).normalize()
-        const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize()
-        const dist = cam.distanceTo(look)
-        const pos = look.clone().addScaledVector(right, dist * 0.2).addScaledVector(fwd, dist * 0.15).add(new THREE.Vector3(0, dist * 0.05, 0))
-        const tex = textures[j]
-        tex.colorSpace = THREE.SRGBColorSpace
-        const img = tex.image as HTMLImageElement
-        // fit inside a box on the right third of the frame
-        const ar = img.width / img.height
-        const h = Math.min(dist * 0.36 / ar, dist * 0.34)
-        const w = h * ar
-        return { i, pos, cam, w, h, tex }
-      }),
-    [stages, textures],
-  )
-  const refs = useRef<(THREE.Mesh | null)[]>([])
-  useFrame((_, dt) => {
-    plates.forEach((p, j) => {
-      const m = refs.current[j]
-      if (!m) return
-      const near = 1 - smooth(0.35, 0.7, Math.abs(timeline.u - p.i))
-      const mat = m.material as THREE.MeshBasicMaterial
-      mat.opacity = THREE.MathUtils.damp(mat.opacity, near, 5, dt)
-      m.visible = mat.opacity > 0.01
-      m.lookAt(p.cam)
-      // slide in from the right as it arrives
-      m.position.copy(p.pos)
-      m.position.y += (1 - mat.opacity) * -0.08
-    })
-  })
-  return (
-    <group>
-      {plates.map((p, j) => (
-        <mesh key={p.i} ref={(m) => { refs.current[j] = m }} position={p.pos}>
-          <planeGeometry args={[p.w, p.h]} />
-          <meshBasicMaterial map={p.tex} transparent opacity={0} toneMapped={false} side={THREE.DoubleSide} />
-        </mesh>
-      ))}
-    </group>
-  )
-}
-
 /* ---------------- build photos orbiting the exploded wing ---------------- */
-const photos = buildSteps.flatMap((b, si) => b.photos.map((p) => ({ src: thumb(p.src), step: si })))
+const photos = buildSteps.flatMap((b, si) => b.photos.map((p) => ({ src: thumb(p.src), full: p.src, step: si })))
 const R = 1.6
-function PhotoRing() {
+function PhotoRing({ hiRes }: { hiRes: boolean }) {
   const textures = useTexture(photos.map((p) => p.src))
   const g = useRef<THREE.Group>(null)
   const refs = useRef<(THREE.Mesh | null)[]>([])
   const rot = useRef(0)
+  const shown = useRef(0)
   const items = useMemo(
     () =>
       photos.map((p, i) => {
@@ -245,16 +242,19 @@ function PhotoRing() {
   )
   useFrame((state, dt) => {
     const s = sample(timeline.u)
-    const vis = num(s, (k) => (k.ring >= 0 ? 1 : 0))
+    // while exploring, the reader switches the wheel on and off
+    shown.current = THREE.MathUtils.damp(shown.current, explore.on ? (explore.photos ? 1 : 0) : num(s, (k) => (k.ring >= 0 ? 1 : 0)), 5, dt)
+    const vis = shown.current
     const step = s.t < 0.5 ? s.a.ring : s.b.ring
     const focus = Math.max(0, step)
     // rotate so the focused step faces the camera (+Z); unwind the shortest way
     let target = -stepAngle[focus] + 0.5
     while (target - rot.current > Math.PI) target -= Math.PI * 2
     while (target - rot.current < -Math.PI) target += Math.PI * 2
-    rot.current = THREE.MathUtils.damp(rot.current, target, 3, dt)
+    // while exploring, the wheel holds still so it can be inspected
+    if (!explore.on) rot.current = THREE.MathUtils.damp(rot.current, target, 3, dt)
     if (g.current) {
-      g.current.rotation.y = rot.current + Math.sin(state.clock.elapsedTime * 0.3) * 0.02
+      g.current.rotation.y = rot.current + (explore.on ? 0 : Math.sin(state.clock.elapsedTime * 0.3) * 0.02)
       g.current.visible = vis > 0.01
       g.current.scale.setScalar(0.6 + vis * 0.4)
     }
@@ -262,7 +262,7 @@ function PhotoRing() {
       const m = refs.current[i]
       if (!m) return
       const mat = m.material as THREE.MeshBasicMaterial
-      const isStep = it.step === focus ? 1 : 0.28
+      const isStep = explore.on || it.step === focus ? 1 : 0.28
       mat.opacity = THREE.MathUtils.damp(mat.opacity, vis * isStep, 5, dt)
     })
   })
@@ -274,13 +274,45 @@ function PhotoRing() {
           ref={(m) => { refs.current[i] = m }}
           position={[Math.sin(it.ang) * R, (i % 2) * 0.12 - 0.06, Math.cos(it.ang) * R]}
           rotation={[0, it.ang, 0]}
+          onDoubleClick={(e) => {
+            if (!explore.on || !explore.photos) return
+            e.stopPropagation()
+            // fly to face this photo, close enough to fill the view
+            const m = e.object
+            const p = m.getWorldPosition(new THREE.Vector3())
+            const out = new THREE.Vector3(0, 0, 1).applyQuaternion(m.getWorldQuaternion(new THREE.Quaternion()))
+            const back = (it.h / 2 / Math.tan((17 * Math.PI) / 180)) * 1.4
+            explore.fly = { pos: p.clone().addScaledVector(out, back).toArray() as V3, look: p.toArray() as V3 }
+          }}
         >
           <planeGeometry args={[it.w, it.h]} />
           <meshBasicMaterial map={it.tex} transparent opacity={0} toneMapped={false} side={THREE.DoubleSide} />
         </mesh>
       ))}
+      {hiRes && (
+        <Suspense fallback={null}>
+          <HiResPhotos meshes={refs} />
+        </Suspense>
+      )}
     </group>
   )
+}
+
+// full-resolution photos, loaded only once the reader starts exploring the wheel
+function HiResPhotos({ meshes }: { meshes: { current: (THREE.Mesh | null)[] } }) {
+  const textures = useTexture(photos.map((p) => p.full))
+  useEffect(() => {
+    textures.forEach((tex, i) => {
+      const m = meshes.current[i]
+      if (!m) return
+      tex.colorSpace = THREE.SRGBColorSpace
+      tex.anisotropy = 8
+      const mat = m.material as THREE.MeshBasicMaterial
+      mat.map = tex
+      mat.needsUpdate = true
+    })
+  }, [textures, meshes])
+  return null
 }
 
 function Floor() {
@@ -289,7 +321,7 @@ function Floor() {
   )
 }
 
-export default function WakeScene() {
+export default function WakeScene({ exploring }: { exploring: boolean }) {
   return (
     <Canvas dpr={[1, 1.75]} camera={{ position: keys[0].cam, fov: 34, near: 0.05, far: 40 }} gl={{ antialias: true }}>
       <color attach="background" args={['#0a0c0e']} />
@@ -306,12 +338,25 @@ export default function WakeScene() {
       <Floor />
       <Suspense fallback={<Html center className="wing-loading wk-loading">Loading the wing…</Html>}>
         <Wing />
+        <ConceptWing colors={COLORS} />
+        <Flow tire={TIRE} />
         <Tires />
         <Suspense fallback={null}>
-          <CfdPlates />
-          <PhotoRing />
+          <PhotoRing hiRes={exploring} />
         </Suspense>
       </Suspense>
+      <OrbitControls
+        makeDefault
+        enabled={exploring}
+        onStart={() => {
+          explore.fly = null
+        }}
+        zoomToCursor
+        zoomSpeed={1.4}
+        screenSpacePanning
+        minDistance={0.12}
+        maxDistance={9}
+      />
     </Canvas>
   )
 }

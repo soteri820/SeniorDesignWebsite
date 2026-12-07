@@ -18,6 +18,7 @@ export interface Part {
   centre: THREE.Vector3
   offset: THREE.Vector3
   delay: number
+  section: number // printed elements: 0, 1, 2 from the centre outward; -1 otherwise
 }
 
 // SolidWorks axes: X = chord (leading edge at +X), Y = span, Z = up.
@@ -33,6 +34,26 @@ const ROW_OFFSET: Record<Row, [number, number]> = {
   wall: [0.06, 0],
   dowel: [0.09, 0],
 }
+/** Mirror a geometry across x = 0, keeping faces pointing outward. */
+function mirrorX(src: THREE.BufferGeometry) {
+  const g = src.clone()
+  g.scale(-1, 1, 1)
+  if (g.index) {
+    const a = g.index.array
+    for (let i = 0; i < a.length; i += 3) [a[i + 1], a[i + 2]] = [a[i + 2], a[i + 1]]
+    g.index.needsUpdate = true
+  } else {
+    for (const attr of Object.values(g.attributes) as THREE.BufferAttribute[]) {
+      const n = attr.itemSize
+      const arr = attr.array
+      for (let v = 0; v < attr.count; v += 3)
+        for (let k = 0; k < n; k++) [arr[(v + 1) * n + k], arr[(v + 2) * n + k]] = [arr[(v + 2) * n + k], arr[(v + 1) * n + k]]
+      attr.needsUpdate = true
+    }
+  }
+  return g
+}
+
 const ROW_DELAY: Record<Row, number> = { dowel: 0, wall: 0.12, center: 0.22, tertiary: 0.28, secondary: 0.34, primary: 0.4 }
 
 function rowOf(name: string, category: Category): Row {
@@ -66,8 +87,17 @@ export function useWingParts(): Part[] {
     const mid = box.getCenter(new THREE.Vector3())
     // sit the assembly on y = 0
     mid.y = box.min.y
-    return raw.map((r) => {
-      r.geometry.translate(-mid.x, -mid.y, -mid.z)
+    raw.forEach((r) => r.geometry.translate(-mid.x, -mid.y, -mid.z))
+    // The export only has the outer-section ribs on one side (x < 0). The wing is
+    // symmetric and was built with ribs on both sides, so mirror the missing ones.
+    const ribs = raw.filter((r) => r.category === 'rib' && !/^Mirror/.test(r.name))
+    for (const r of ribs) {
+      r.geometry.computeBoundingBox()
+      const c = r.geometry.boundingBox!.getCenter(new THREE.Vector3())
+      if (c.x > -0.25) continue // centre ribs are already mirrored in the export
+      raw.push({ name: `Mirror${r.name}`, category: 'rib', geometry: mirrorX(r.geometry) })
+    }
+    const parts = raw.map((r) => {
       r.geometry.computeBoundingBox()
       const centre = r.geometry.boundingBox!.getCenter(new THREE.Vector3())
       const row = rowOf(r.name, r.category)
@@ -77,8 +107,15 @@ export function useWingParts(): Part[] {
       if (row === 'wall') span += side * 0.12
       if (row === 'dowel') span += side * 0.32
       const delay = ROW_DELAY[row] + Math.min(Math.abs(centre.x), 0.8) * 0.08
-      return { ...r, row, centre, offset: new THREE.Vector3(span, up, chord), delay }
+      return { ...r, row, centre, offset: new THREE.Vector3(span, up, chord), delay, section: -1 }
     })
+    // number the three printed sections of each element, from the centre outward
+    for (const cat of ['primary', 'secondary', 'tertiary'] as const)
+      for (const side of [-1, 1]) {
+        const list = parts.filter((p) => p.category === cat && Math.sign(p.centre.x) === side)
+        list.sort((a, b) => Math.abs(a.centre.x) - Math.abs(b.centre.x)).forEach((p, i) => (p.section = i))
+      }
+    return parts
   }, [gltf])
 }
 
