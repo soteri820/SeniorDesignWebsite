@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { AIRFOILS, DIP_X, DIP_Y, SECONDARY, SPAN, TERTIARY, type P2 } from './profiles'
-import { airfoilAt, explore, num, poseAt, sample, setupAt, timeline, type Concept } from './timeline'
+import { AIRFOIL_KEY, airfoilAt, explore, num, poseAt, sample, SETUP_KEY, setupAt, timeline, type Concept } from './timeline'
 import { FLAP_LE, poseMain, type Pose } from './setups'
 import { useWingParts } from '../three/WingModel'
 
@@ -323,8 +323,8 @@ export default function ConceptWing({ colors }: { colors: { primary: string; sec
 
     // flash an element green when its study locks in
     const sw = setupAt()
-    if (foil.locked && !locks.current.foil && timeline.u < 2) flash.current.pri = 1
-    if (sw.locked && !locks.current.flap && timeline.u < 3) flash.current.sec = 1
+    if (foil.locked && !locks.current.foil && timeline.u < AIRFOIL_KEY + 1) flash.current.pri = 1
+    if (sw.locked && !locks.current.flap && timeline.u < SETUP_KEY + 1) flash.current.sec = 1
     locks.current.foil = foil.locked
     locks.current.flap = sw.locked
     flash.current.pri = Math.max(0, flash.current.pri - dt * 1.6)
@@ -342,6 +342,8 @@ export default function ConceptWing({ colors }: { colors: { primary: string; sec
     set(mats.ter, v.ter)
     set(mats.plate, v.plate)
     set(mats.div, v.div)
+    // a divider fading in still hides behind the elements it passes through
+    mats.div.depthWrite = true
     mats.pri.emissive.set('#7dffb0').multiplyScalar(flash.current.pri * 0.9)
     mats.sec.emissive.set('#7dffb0').multiplyScalar(flash.current.sec * 0.9)
     mats.secMid.emissive.copy(mats.sec.emissive)
@@ -364,8 +366,9 @@ export default function ConceptWing({ colors }: { colors: { primary: string; sec
       {geo.plates.map((g, i) => (
         <mesh key={i} geometry={g} material={mats.plate} />
       ))}
+      {/* drawn after the elements so a fading divider never shows through them */}
       {geo.divs.map((g, i) => (
-        <mesh key={i} geometry={g} material={mats.div} />
+        <mesh key={i} geometry={g} material={mats.div} renderOrder={2} />
       ))}
     </group>
   )

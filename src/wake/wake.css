@@ -28,6 +28,8 @@
   z-index: 1;
   pointer-events: none;
   background: linear-gradient(90deg, rgba(10, 12, 14, 0.82) 0%, rgba(10, 12, 14, 0.45) 30%, rgba(10, 12, 14, 0) 52%);
+  /* gone while the paint chapter turns the page white (PaintFx sets --wk-white) */
+  opacity: calc(1 - var(--wk-white, 0));
 }
 .wk main { position: relative; z-index: 2; }
 .wk-loading { color: var(--grey); }
@@ -224,14 +226,55 @@
 .wk-card__figs img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: contain; background: #fff; }
 .wk figcaption { margin-top: 0.35rem; font-size: 0.78rem; line-height: 1.35; color: var(--grey); }
 
-.wk-burst { min-height: 140svh; flex-direction: column; align-items: flex-start; justify-content: center; }
-.wk-burst h2 { margin: 0; font-size: clamp(5rem, 14vw, 13rem); font-weight: 700; line-height: 0.8; text-transform: uppercase; }
-.wk-burst p { max-width: 38ch; font-size: 1.15rem; color: var(--mist); }
+/* part titles: Analysis & Design, Manufacturing, Paint */
+.wk-part { min-height: 120svh; flex-direction: column; align-items: flex-start; justify-content: center; }
+.wk-part h2 {
+  margin: 0; max-width: 9ch;
+  font-size: clamp(4rem, 11vw, 11rem); font-weight: 700; line-height: 0.8; text-transform: uppercase; letter-spacing: -0.01em;
+}
+.wk-part p { max-width: 38ch; margin: 1.5rem 0 0; font-size: 1.15rem; color: var(--mist); }
+.wk-part p b { color: var(--smoke); }
+.wk-burst { min-height: 140svh; }
 
+/* the photo wheel can be grabbed and turned anywhere off the cards; a sideways swipe turns it on touch */
+.wk-wheel main { cursor: grab; touch-action: pan-y; }
+.wk-wheel main .wk-card { cursor: auto; }
+.wk-wheeling, .wk-wheeling * { cursor: grabbing !important; user-select: none; }
 .wk-build { min-height: 115svh; align-items: flex-end; padding-bottom: 6rem; }
 .wk-card__strip { display: grid; grid-auto-flow: column; grid-auto-columns: 5.5rem; gap: 0.5rem; overflow-x: auto; padding-bottom: 0.4rem; scrollbar-color: var(--grey) var(--void); }
 .wk-card__strip img { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; transition: opacity 0.2s; }
 .wk-card__strip a:hover img { opacity: 0.8; }
+
+/* from paint to the end the page is white (--wk-white goes 0 → 1 as the paint section arrives);
+   these sections take their colours from it, so they read on either */
+.wk-paint, .wk-budget, .wk-finale {
+  --w: calc(var(--wk-white, 0) * 100%);
+  --ink: color-mix(in srgb, var(--void) var(--w), var(--smoke));
+  --ink-2: color-mix(in srgb, #5d636a var(--w), var(--grey));
+  --paper: color-mix(in srgb, #fff var(--w), var(--panel));
+  --rule: color-mix(in srgb, #d6d9dd var(--w), var(--line));
+  color: var(--ink);
+}
+/* paint: the cans swirl round the wing as the reader scrolls (SprayCans, PaintFx). The title sits
+   above the held view and the card below it, so neither covers the wing while it is painted. */
+.wk-paint {
+  min-height: 330svh; flex-direction: column; align-items: flex-start; justify-content: space-between;
+  padding-top: 9rem;
+}
+.wk-paint .wk-part { min-height: 0; }
+.wk-paint .wk-part p { color: var(--ink-2); }
+.wk-card--paint, .wk-budget .wk-card { color: var(--ink); background: var(--paper); border-color: var(--rule); }
+.wk-card--paint { border-color: var(--ink); }
+:is(.wk-card--paint, .wk-budget) :is(.wk-card__n, .wk-card__when) { color: var(--ink-2); }
+.wk-budget .wk-bom :is(th, td) { border-color: var(--rule); }
+.wk-budget .wk-bom :is(thead th, td) { color: var(--ink-2); }
+.wk-budget .wk-bom :is(tbody th, tfoot th) { color: var(--ink); }
+.wk-budget .wk-bom tfoot td { color: color-mix(in srgb, #5b47a8 var(--w), var(--lavender)); }
+.wk-finale :is(.wk-finale__by, .wk-finale__note) { color: var(--ink-2); }
+.wk-paintfx { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+.wk-paintfx canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wk--paint .wk-explore-cta { opacity: 0; pointer-events: none; }
+.wk-explore-cta { transition: opacity 0.3s; }
 
 /* Setup 11 dimensions inside a stage card */
 .wk-dims { margin: 0 0 1rem; padding: 0.75rem 0.9rem; border: 1px solid color-mix(in srgb, var(--lavender) 45%, var(--line)); background: color-mix(in srgb, var(--lavender) 5%, transparent); }

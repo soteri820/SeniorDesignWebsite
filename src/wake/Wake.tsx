@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import WakeScene from './WakeScene'
-import { AIRFOIL_KEY, explore, keys, SETUP_KEY, studies, thumb, tickStudies, timeline, view, type Study } from './timeline'
+import { AIRFOIL_KEY, DESIGN_KEY, explore, keys, PAINT_KEY, SETUP_KEY, studies, thumb, tickStudies, timeline, view, type Study } from './timeline'
 import StudyReadout, { SweepCheck, useFrameLoop } from './SweepReadout'
 import FieldLegend from './FieldLegend'
 import Lightbox, { type Shot } from './Lightbox'
-import { bom, buildSteps, evolution, partCount, project, specs } from '../content'
+import PaintFx from './PaintFx'
+import { useWheelDrag } from './wheelDrag'
+import { bom, buildSteps, evolution, paintStep, partCount, project, specs } from '../content'
 import './wake.css'
 
 
@@ -19,11 +21,14 @@ function hasWebGL() {
 
 const money = (n: number) => `$${n.toFixed(2)}`
 const BOM_TOTAL = bom.reduce((t, b) => t + b.qty * b.unit, 0)
-// section indices: intro, the design stages, the parts burst, the build steps, budget, finale
+// section indices: intro; Analysis & Design (its title, then the stages);
+// Manufacturing (the parts burst, then the build steps on the photo wheel); Paint; budget; finale
 const STAGES = evolution.length
-const BURST_KEY = STAGES + 1
-const BUILD_KEY = STAGES + 2
-const BUDGET_KEY = BUILD_KEY + buildSteps.length
+const FIRST_STAGE = DESIGN_KEY + 1
+const BURST_KEY = FIRST_STAGE + STAGES
+const BUILD_KEY = BURST_KEY + 1
+const BUDGET_KEY = PAINT_KEY + 1
+if (PAINT_KEY !== BUILD_KEY + buildSteps.length) console.warn('Wake: paint section and keyframe are out of step')
 
 const verdictWord = { carried: 'Carried forward', revised: 'Redesign', final: 'Locked' } as const
 
@@ -91,6 +96,8 @@ export default function Wake() {
     }
   }, [exploring, exitExplore, toggle])
   const secs = useRef<HTMLElement[]>([])
+  // during the build, grabbing and turning the photo wheel scrolls the story with it
+  useWheelDrag(secs, gl && !exploring)
 
   useEffect(() => {
     let tops: number[] = []
@@ -202,24 +209,26 @@ export default function Wake() {
     if (el) secs.current[i] = el
   }
 
-  const stageIdx = k >= 1 && k <= STAGES ? k - 1 : -1
-  const buildIdx = k >= BUILD_KEY && k < BUDGET_KEY ? k - BUILD_KEY : -1
+  const stageIdx = k >= FIRST_STAGE && k < BURST_KEY ? k - FIRST_STAGE : -1
+  const buildIdx = k >= BUILD_KEY && k < PAINT_KEY ? k - BUILD_KEY : -1
   const chapter = exploring
     ? 'Explore'
     : k === 0
       ? 'Intro'
-      : stageIdx >= 0
-        ? 'Design'
-        : k >= BURST_KEY && k < BUDGET_KEY
-          ? 'Build'
-          : k === BUDGET_KEY
-            ? 'Budget'
-            : 'Finish'
-  const inBuild = k >= BURST_KEY && k < BUDGET_KEY
+      : k < BURST_KEY
+        ? 'Analysis & Design'
+        : k < PAINT_KEY
+          ? 'Manufacturing'
+          : k === PAINT_KEY
+            ? 'Paint'
+            : k === BUDGET_KEY
+              ? 'Budget'
+              : 'Finish'
+  const inBuild = k >= BURST_KEY && k < PAINT_KEY
   const canExplore = gl && k >= BURST_KEY
 
   return (
-    <div className={`wk ${gl ? '' : 'wk--flat'} ${exploring ? 'wk--explore' : ''}`}>
+    <div className={`wk ${gl ? '' : 'wk--flat'} ${exploring ? 'wk--explore' : ''} ${k === PAINT_KEY ? 'wk--paint' : ''}`}>
       {gl && (
         <div className="wk-canvas" aria-hidden={!exploring} role="img" aria-label={`3D model of the front wing, ${partCount} parts`}>
           <WakeScene exploring={exploring} />
@@ -228,6 +237,7 @@ export default function Wake() {
       <div className="wk-scrim" aria-hidden="true" />
       {gl && <SweepCheck />}
       {gl && <FieldLegend />}
+      {gl && !exploring && <PaintFx />}
 
       <header className="wk-hud">
         <a href="#top" className="wk-hud__mark">
@@ -337,8 +347,13 @@ export default function Wake() {
           <span className="wk-cue" aria-hidden="true">Scroll</span>
         </section>
 
+        <section ref={reg(DESIGN_KEY)} className="wk-sec wk-part">
+          <h2>Analysis &amp; Design</h2>
+          <p>{STAGES} stages, from the first airfoil trade study through CFD and FEA to the CAD that was printed.</p>
+        </section>
+
         {evolution.map((s, i) => (
-          <section key={s.id} ref={reg(i + 1)} className="wk-sec wk-stage">
+          <section key={s.id} ref={reg(i + FIRST_STAGE)} className="wk-sec wk-stage">
             <div className="wk-stage__col">
               <article className={`wk-card wk-card--${s.verdict}`}>
                 <h2>{s.title}</h2>
@@ -361,8 +376,8 @@ export default function Wake() {
                     {s.dims.note && <p className="wk-dims__note">{s.dims.note}</p>}
                   </div>
                 )}
-                {i + 1 === AIRFOIL_KEY && <StudyReadout study="airfoil" />}
-                {i + 1 === SETUP_KEY && <StudyReadout study="setup" />}
+                {i + FIRST_STAGE === AIRFOIL_KEY && <StudyReadout study="airfoil" />}
+                {i + FIRST_STAGE === SETUP_KEY && <StudyReadout study="setup" />}
                 <p className="wk-card__call">
                   <b>{verdictWord[s.verdict]}</b>
                   {s.decision}
@@ -397,9 +412,11 @@ export default function Wake() {
           </section>
         ))}
 
-        <section ref={reg(BURST_KEY)} className="wk-sec wk-burst">
-          <h2>{partCount} parts</h2>
-          <p>18 printed element sections, 5 M-center pieces, 16 waterjet aluminum ribs, 4 walls and 18 dowels. Here is how they were made.</p>
+        <section ref={reg(BURST_KEY)} className="wk-sec wk-part wk-burst">
+          <h2>Manufacturing</h2>
+          <p>
+            <b>{partCount} parts:</b> 18 printed element sections, 5 M-center pieces, 16 waterjet aluminum ribs, 4 walls and 18 dowels. Here is how they were made.
+          </p>
         </section>
 
         {buildSteps.map((b, i) => (
@@ -423,6 +440,27 @@ export default function Wake() {
             </article>
           </section>
         ))}
+
+        <section ref={reg(PAINT_KEY)} className="wk-sec wk-paint">
+          <div className="wk-part">
+            <h2>{paintStep.title}</h2>
+            <p>The last coat: the print colors go under gloss black.</p>
+          </div>
+          <article className="wk-card wk-card--paint">
+            <p className="wk-card__meta">
+              <span className="wk-card__n">{paintStep.n}</span>
+              <span className="wk-card__when">{paintStep.when}</span>
+            </p>
+            <p>{paintStep.body}</p>
+            <div className="wk-card__strip">
+              {paintStep.photos.map((p, pi) => (
+                <a key={p.src} href={p.src} onClick={popOut(paintStep.photos, pi)} title={p.caption}>
+                  <img src={thumb(p.src)} alt={p.caption} loading="lazy" />
+                </a>
+              ))}
+            </div>
+          </article>
+        </section>
 
         <section ref={reg(BUDGET_KEY)} className="wk-sec wk-budget">
           <article className="wk-card wk-card--budget">

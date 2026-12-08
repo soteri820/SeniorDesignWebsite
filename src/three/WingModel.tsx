@@ -102,10 +102,12 @@ export function useWingParts(): Part[] {
       const centre = r.geometry.boundingBox!.getCenter(new THREE.Vector3())
       const row = rowOf(r.name, r.category)
       const side = Math.sign(centre.x) || 1
-      const [up, chord] = ROW_OFFSET[row]
+      let [up, chord] = ROW_OFFSET[row]
       let span = centre.x * 0.3
       if (row === 'wall') span += side * 0.12
-      if (row === 'dowel') span += side * 0.32
+      // the centre section's rods drop out below the wing; the outer ones slide out sideways
+      if (row === 'dowel' && Math.abs(centre.x) < 0.25) [up, chord] = [-0.22, 0]
+      else if (row === 'dowel') span += side * 0.32
       const delay = ROW_DELAY[row] + Math.min(Math.abs(centre.x), 0.8) * 0.08
       return { ...r, row, centre, offset: new THREE.Vector3(span, up, chord), delay, section: -1 }
     })

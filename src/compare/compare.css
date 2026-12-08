@@ -1,0 +1,59 @@
+.cc {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 32px 20px 64px;
+  color: #e8eaee;
+  font-family: Archivo, system-ui, sans-serif;
+}
+body:has(.cc) { background: #101216; }
+.cc-head h1 { font-family: 'Saira Condensed', sans-serif; font-size: 2.4rem; margin: 0 0 6px; letter-spacing: 0.02em; }
+.cc-head p { margin: 0 0 20px; color: #a9b0bc; max-width: 60ch; }
+
+.cc-stage {
+  position: relative;
+  width: 100%;
+  max-height: 78vh;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #000;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+.cc-photo, .cc-cad { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cc-photo { object-fit: fill; display: block; }
+
+/* wipe: CAD (on a studio backdrop) on the left of the handle, photo on the right */
+.cc-wipe .cc-cad { background: linear-gradient(#e9ebef, #c9cdd4); clip-path: inset(0 calc(100% - var(--split)) 0 0); }
+/* overlay: CAD ghosted over the photo, slider sets opacity */
+.cc-overlay .cc-cad { opacity: var(--split); }
+.cc-overlay { cursor: default; }
+
+.cc-handle {
+  position: absolute; top: 0; bottom: 0; left: var(--split);
+  width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
+}
+.cc-handle span {
+  position: absolute; top: 12px; padding: 2px 8px; border-radius: 3px;
+  font: 600 0.75rem/1.4 Archivo, sans-serif; letter-spacing: 0.06em; text-transform: uppercase;
+  background: rgba(16, 18, 22, 0.75); color: #fff; white-space: nowrap;
+}
+.cc-handle span:first-child { right: 8px; }
+.cc-handle span:last-child { left: 8px; }
+
+.cc-controls { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; margin: 16px 0; }
+.cc-slider { display: flex; gap: 10px; align-items: center; flex: 1; min-width: 240px; color: #a9b0bc; }
+.cc-slider input { flex: 1; accent-color: #e8eaee; }
+.cc-modes { display: flex; gap: 4px; }
+.cc-modes button, .cc-thumbs button {
+  border: 1px solid #2c313a; background: #171a20; color: #c9ced6; border-radius: 4px; cursor: pointer;
+}
+.cc-modes button { padding: 6px 14px; font: inherit; }
+.cc-modes button[aria-pressed='true'] { background: #e8eaee; color: #101216; border-color: #e8eaee; }
+
+.cc-thumbs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; }
+.cc-thumbs button { padding: 0; flex: none; opacity: 0.6; }
+.cc-thumbs button[aria-pressed='true'] { opacity: 1; border-color: #e8eaee; }
+.cc-thumbs img { display: block; height: 64px; border-radius: 3px; }
