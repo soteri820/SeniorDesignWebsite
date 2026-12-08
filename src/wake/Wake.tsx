@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import WakeScene from './WakeScene'
-import { AIRFOIL_KEY, explore, keys, SETUP_KEY, studies, tickStudies, timeline, type Study } from './timeline'
+import { AIRFOIL_KEY, explore, keys, SETUP_KEY, studies, thumb, tickStudies, timeline, view, type Study } from './timeline'
 import StudyReadout, { SweepCheck, useFrameLoop } from './SweepReadout'
 import FieldLegend from './FieldLegend'
+import Lightbox, { type Shot } from './Lightbox'
 import { bom, buildSteps, evolution, partCount, project, specs } from '../content'
 import './wake.css'
 
@@ -18,7 +19,11 @@ function hasWebGL() {
 
 const money = (n: number) => `$${n.toFixed(2)}`
 const BOM_TOTAL = bom.reduce((t, b) => t + b.qty * b.unit, 0)
-const BUDGET_KEY = 14 + buildSteps.length
+// section indices: intro, the design stages, the parts burst, the build steps, budget, finale
+const STAGES = evolution.length
+const BURST_KEY = STAGES + 1
+const BUILD_KEY = STAGES + 2
+const BUDGET_KEY = BUILD_KEY + buildSteps.length
 
 const verdictWord = { carried: 'Carried forward', revised: 'Redesign', final: 'Locked' } as const
 
@@ -26,6 +31,15 @@ export default function Wake() {
   const [k, setK] = useState(0)
   const [exploring, setExploring] = useState(false)
   const [explode, setExplode] = useState(0)
+  // a figure popped out to the middle of the screen, with the rest of its section
+  const [shown, setShown] = useState<{ shots: Shot[]; index: number } | null>(null)
+  const lightboxOpen = useRef(false)
+  lightboxOpen.current = shown !== null
+  const popOut = (shots: Shot[], index: number) => (e: React.MouseEvent) => {
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return // let a modified click open a tab
+    e.preventDefault()
+    setShown({ shots, index })
+  }
   // what is switched on while exploring: the model, the photo wheel, the fiberglass
   const [layers, setLayers] = useState({ model: true, photos: true, glass: true })
   // the explore panel can go see-through so it doesn't cover the view
@@ -36,6 +50,11 @@ export default function Wake() {
     setLayers({ model: explore.model, photos: explore.photos, glass: explore.glass })
   }, [])
   const gl = useMemo(hasWebGL, [])
+  const [streamlines, setStreamlines] = useState(view.streamlines)
+  const toggleStreamlines = () => {
+    view.streamlines = !view.streamlines
+    setStreamlines(view.streamlines)
+  }
 
   const enterExplore = useCallback(() => {
     // start from whatever the story is showing: exploded during the build, closed in the finale
@@ -93,14 +112,17 @@ export default function Wake() {
         setK(i)
       }
     }
-    measure()
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', () => {
+    const onResize = () => {
       measure()
       onScroll()
-    })
-    return () => window.removeEventListener('scroll', onScroll)
+    }
+    onResize()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onResize)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onResize)
+    }
   }, [])
 
   // trade studies: animate them every frame
@@ -128,7 +150,7 @@ export default function Wake() {
     /** Use a scroll input to step; returns false when the page should scroll as normal. */
     const step = (amount: number) => {
       const st = active()
-      if (!st || explore.on || amount === 0) return false
+      if (!st || explore.on || lightboxOpen.current || amount === 0) return false
       const dir = Math.sign(amount)
       const now = performance.now()
       // let the reader leave: forward once the choice has locked (after a beat), back from the first option
@@ -180,26 +202,26 @@ export default function Wake() {
     if (el) secs.current[i] = el
   }
 
-  const stageIdx = k >= 1 && k <= 12 ? k - 1 : -1
-  const buildIdx = k >= 14 && k < 14 + buildSteps.length ? k - 14 : -1
+  const stageIdx = k >= 1 && k <= STAGES ? k - 1 : -1
+  const buildIdx = k >= BUILD_KEY && k < BUDGET_KEY ? k - BUILD_KEY : -1
   const chapter = exploring
     ? 'Explore'
     : k === 0
       ? 'Intro'
       : stageIdx >= 0
         ? 'Design'
-        : k >= 13 && k < BUDGET_KEY
+        : k >= BURST_KEY && k < BUDGET_KEY
           ? 'Build'
           : k === BUDGET_KEY
             ? 'Budget'
             : 'Finish'
-  const inBuild = k >= 13 && k < 14 + buildSteps.length
-  const canExplore = gl && k >= 13
+  const inBuild = k >= BURST_KEY && k < BUDGET_KEY
+  const canExplore = gl && k >= BURST_KEY
 
   return (
     <div className={`wk ${gl ? '' : 'wk--flat'} ${exploring ? 'wk--explore' : ''}`}>
       {gl && (
-        <div className="wk-canvas" aria-hidden={!exploring}>
+        <div className="wk-canvas" aria-hidden={!exploring} role="img" aria-label={`3D model of the front wing, ${partCount} parts`}>
           <WakeScene exploring={exploring} />
         </div>
       )}
@@ -211,9 +233,21 @@ export default function Wake() {
         <a href="#top" className="wk-hud__mark">
           <b>{project.team.replace(/\D/g, '')}</b> Front Wing
         </a>
+        {gl && (
+          <button
+            type="button"
+            className="wk-hud__switch"
+            aria-pressed={streamlines}
+            title="Show or hide the illustrative flow streamlines"
+            onClick={toggleStreamlines}
+          >
+            <span aria-hidden="true" className="wk-hud__switch-dot" />
+            Streamlines {streamlines ? 'on' : 'off'}
+          </button>
+        )}
         <span className="wk-hud__chapter">
           {chapter}
-          {!exploring && stageIdx >= 0 && <em> · {String(stageIdx + 1).padStart(2, '0')} of 12</em>}
+          {!exploring && stageIdx >= 0 && <em> · {String(stageIdx + 1).padStart(2, '0')} of {STAGES}</em>}
           {!exploring && buildIdx >= 0 && <em> · {buildIdx + 1} of {buildSteps.length}</em>}
         </span>
         <div className="wk-hud__bar" aria-hidden="true">
@@ -287,13 +321,10 @@ export default function Wake() {
 
       <main aria-hidden={exploring}>
         <section id="top" ref={reg(0)} className="wk-sec wk-intro">
-          <p className="wk-intro__club">The front wing</p>
-          <h1>
-            <span className="wk-intro__kicker">{project.year} ME Senior Design · {project.team}</span>
-            {project.club}
-          </h1>
+          <h1>{project.club}</h1>
+          <p className="wk-intro__sub">{project.year} Mechanical Engineering Senior Design · {project.team}</p>
           <p className="wk-intro__lede">
-            Nine months of a three-element front wing: from a 2D airfoil table to {partCount} parts bonded on threaded rod. Scroll to rebuild it.
+            A three-element front wing for the club’s FSAE car, taken from airfoil selection through CFD and FEA to {partCount} printed and waterjet-cut parts. Scroll to rebuild it.
           </p>
           <dl className="wk-intro__specs">
             {specs.map((s) => (
@@ -310,11 +341,11 @@ export default function Wake() {
           <section key={s.id} ref={reg(i + 1)} className="wk-sec wk-stage">
             <div className="wk-stage__col">
               <article className={`wk-card wk-card--${s.verdict}`}>
-                <div className="wk-card__top">
+                <h2>{s.title}</h2>
+                <p className="wk-card__meta">
                   <span className="wk-card__n">{s.n}</span>
                   <span className="wk-card__when">{s.when}</span>
-                </div>
-                <h2>{s.title}</h2>
+                </p>
                 <p>{s.finding}</p>
                 {s.dims && (
                   <div className="wk-dims">
@@ -342,9 +373,9 @@ export default function Wake() {
                       {s.figures.length === 1 ? 'Open the figure' : `All ${s.figures.length} figures`}
                     </summary>
                     <div>
-                      {s.figures.map((f) => (
+                      {s.figures.map((f, fi) => (
                         <figure key={f.src}>
-                          <a href={f.src} target="_blank" rel="noreferrer">
+                          <a href={f.src} onClick={popOut(s.figures, fi)}>
                             <img src={f.src} alt={f.caption} loading="lazy" />
                           </a>
                           <figcaption>{f.caption}</figcaption>
@@ -356,7 +387,7 @@ export default function Wake() {
               </article>
               {s.figures[0] && (
                 <figure className="wk-lead">
-                  <a href={s.figures[0].src} target="_blank" rel="noreferrer">
+                  <a href={s.figures[0].src} onClick={popOut(s.figures, 0)}>
                     <img src={s.figures[0].src} alt={s.figures[0].caption} loading="lazy" />
                   </a>
                   <figcaption>{s.figures[0].caption}</figcaption>
@@ -366,25 +397,25 @@ export default function Wake() {
           </section>
         ))}
 
-        <section ref={reg(13)} className="wk-sec wk-burst">
+        <section ref={reg(BURST_KEY)} className="wk-sec wk-burst">
           <h2>{partCount} parts</h2>
-          <p>18 printed element sections, 5 M-centre pieces, 16 waterjet aluminium ribs, 4 walls and 18 dowels. Here is how they were made.</p>
+          <p>18 printed element sections, 5 M-center pieces, 16 waterjet aluminum ribs, 4 walls and 18 dowels. Here is how they were made.</p>
         </section>
 
         {buildSteps.map((b, i) => (
-          <section key={b.id} ref={reg(14 + i)} className="wk-sec wk-build">
+          <section key={b.id} ref={reg(BUILD_KEY + i)} className="wk-sec wk-build">
             <article className="wk-card wk-card--build">
-              <div className="wk-card__top">
+              <h2>{b.title}</h2>
+              <p className="wk-card__meta">
                 <span className="wk-card__n">{b.n}</span>
                 <span className="wk-card__when">{b.when}</span>
-              </div>
-              <h2>{b.title}</h2>
+              </p>
               <p>{b.body}</p>
               {b.photos.length > 0 && (
               <div className="wk-card__strip">
-                {b.photos.map((p) => (
-                  <a key={p.src} href={p.src} target="_blank" rel="noreferrer" title={p.caption}>
-                    <img src={p.src} alt={p.caption} loading="lazy" />
+                {b.photos.map((p, pi) => (
+                  <a key={p.src} href={p.src} onClick={popOut(b.photos, pi)} title={p.caption}>
+                    <img src={thumb(p.src)} alt={p.caption} loading="lazy" />
                   </a>
                 ))}
               </div>
@@ -395,11 +426,11 @@ export default function Wake() {
 
         <section ref={reg(BUDGET_KEY)} className="wk-sec wk-budget">
           <article className="wk-card wk-card--budget">
-            <div className="wk-card__top">
-              <span className="wk-card__n">$</span>
-              <span className="wk-card__when">Bill of materials</span>
-            </div>
             <h2>What it cost</h2>
+            <p className="wk-card__meta">
+              <span className="wk-card__when">Bill of materials</span>
+              <span className="wk-card__when">{bom.length} line items</span>
+            </p>
             <p>Everything bought for the build, from the cloth and resin to the rod and plate stock: {money(BOM_TOTAL)} in all.</p>
             <div className="wk-bom" role="region" aria-label="Bill of materials" tabIndex={0}>
               <table>
@@ -442,6 +473,9 @@ export default function Wake() {
           <p className="wk-finale__note">Every CFD image is the team’s own Ansys Fluent output.</p>
         </section>
       </main>
+      {shown && (
+        <Lightbox shots={shown.shots} index={shown.index} onIndex={(index) => setShown({ ...shown, index })} onClose={() => setShown(null)} />
+      )}
     </div>
   )
 }

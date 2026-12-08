@@ -33,6 +33,9 @@ interface Study {
   options: string[]
   /** shown beside the value for the current option */
   detail?: (i: number) => string
+  /** a headline figure shown at the same size as the value, with a small label */
+  metricLabel?: string
+  metric?: (i: number) => string
   /** a line under the strip describing the current option */
   params?: (i: number) => string
   done: string
@@ -44,7 +47,8 @@ const studies: Record<'airfoil' | 'setup', Study> = {
     aria: 'Airfoils compared in the 2D trade study',
     at: airfoilAt,
     options: AIRFOILS.map((a) => a.name),
-    detail: (i) => `|CL/CD| ${AIRFOILS[i].ld.toFixed(1)}`,
+    metricLabel: '|CL/CD|',
+    metric: (i) => AIRFOILS[i].ld.toFixed(1),
     done: 'Chosen',
   },
   setup: {
@@ -67,6 +71,7 @@ export default function StudyReadout({ study }: { study: keyof typeof studies })
   const root = useRef<HTMLDivElement>(null)
   const value = useRef<HTMLSpanElement>(null)
   const detail = useRef<HTMLSpanElement>(null)
+  const metric = useRef<HTMLSpanElement>(null)
   const params = useRef<HTMLParagraphElement>(null)
   const last = useRef('')
   useFrameLoop(() => {
@@ -77,6 +82,7 @@ export default function StudyReadout({ study }: { study: keyof typeof studies })
     root.current.dataset.locked = String(st.locked)
     value.current.textContent = s.options[st.index]
     if (detail.current && s.detail) detail.current.textContent = s.detail(st.index)
+    if (metric.current && s.metric) metric.current.textContent = s.metric(st.index)
     if (params.current && s.params) params.current.textContent = s.params(st.index)
     root.current.querySelectorAll<HTMLElement>('[data-i]').forEach((el) => {
       const i = Number(el.dataset.i)
@@ -96,9 +102,14 @@ export default function StudyReadout({ study }: { study: keyof typeof studies })
             {s.detail(0)}
           </span>
         )}
-        <span className="wk-sweep__set" aria-hidden="true">
-          ✓ {s.done}
-        </span>
+        {s.metric && (
+          <span className="wk-sweep__metric">
+            <span className="wk-sweep__label">{s.metricLabel}</span>
+            <span ref={metric} className="wk-sweep__value">
+              {s.metric(0)}
+            </span>
+          </span>
+        )}
       </div>
       <ol className="wk-sweep__steps" aria-label={s.aria}>
         {s.options.map((o, i) => (
@@ -112,9 +123,16 @@ export default function StudyReadout({ study }: { study: keyof typeof studies })
           {s.params(0)}
         </p>
       )}
-      <p className="wk-sweep__hint" aria-hidden="true">
-        Scroll to step through · the page waits
-      </p>
+      {/* the hint and the lock badge share one slot, so locking never changes the card's height */}
+      <div className="wk-sweep__foot" aria-hidden="true">
+        <p className="wk-sweep__hint">Scroll to step through · the page waits</p>
+        <span className="wk-sweep__set">
+          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false">
+            <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          {s.done}
+        </span>
+      </div>
     </div>
   )
 }

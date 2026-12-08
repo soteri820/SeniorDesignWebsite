@@ -4,11 +4,14 @@ import { useFrame } from '@react-three/fiber'
 import { AIRFOILS, DIP_X, DIP_Y, SECONDARY, SPAN, TERTIARY, type P2 } from './profiles'
 import { airfoilAt, explore, num, poseAt, sample, setupAt, timeline, type Concept } from './timeline'
 import { FLAP_LE, poseMain, type Pose } from './setups'
+import { useWingParts } from '../three/WingModel'
 
 /*
  * The wing as it stood during the design stages: each element is one body, a
- * straight extrusion of its 2D profile (optionally dropped into the M), with
- * flat plates for walls. Nothing here is the finished, printed shell.
+ * straight extrusion of its 2D profile (optionally dropped into the M). The
+ * endplates and divider plates are the final model's own wall meshes, so the
+ * plate outline (with its curled tail) is the same on every stage. Nothing
+ * else here is the finished, printed shell.
  *
  * During the CFD and FEA stages the bodies are tinted with an illustrative
  * result field (see `pressure` and `stress`): the shape of the distribution
@@ -225,12 +228,6 @@ function paint(body: Body, cfd: number, fea: number, plate: number, m: number) {
   c.needsUpdate = true
 }
 
-function plate(w: { x: number; t: number; y0: number; y1: number; z0: number; z1: number }, side: number) {
-  const g = new THREE.BoxGeometry(w.t, w.y1 - w.y0, w.z1 - w.z0)
-  g.translate(side * w.x, (w.y0 + w.y1) / 2, (w.z0 + w.z1) / 2)
-  return g
-}
-
 function material(color: string | null) {
   return new THREE.MeshStandardMaterial({
     color: color ?? '#ffffff',
@@ -246,6 +243,7 @@ function material(color: string | null) {
 export const LE = FLAP_LE
 
 export default function ConceptWing({ colors }: { colors: { primary: string; secondary: string; tertiary: string; wall: string } }) {
+  const parts = useWingParts()
   const geo = useMemo(() => {
     const { tip, inner } = SPAN
     const pri = primary(colors.primary)
@@ -255,10 +253,12 @@ export default function ConceptWing({ colors }: { colors: { primary: string; sec
     // shift the flap so its leading edge is the group's origin (it rotates about it)
     for (const e of [...secOuter, secMid]) e.geometry.translate(0, -LE[1], -LE[0])
     const ter = [extrude(TERTIARY, -tip, -inner, 24, colors.tertiary, 0.7), extrude(TERTIARY, inner, tip, 24, colors.tertiary, 0.7)]
-    const plates = [plate(SPAN.sideWall, -1), plate(SPAN.sideWall, 1)]
-    const divs = [plate(SPAN.innerWall, -1), plate(SPAN.innerWall, 1)]
+    // the real walls from the final model: endplates (SideWalls) and dividers (InnerWalls)
+    const walls = parts.filter((p) => p.category === 'wall')
+    const plates = walls.filter((p) => /SideWalls/.test(p.name)).map((p) => p.geometry)
+    const divs = walls.filter((p) => /InnerWalls/.test(p.name)).map((p) => p.geometry)
     return { pri, secOuter, secMid, ter, bodies: [pri, ...secOuter, secMid, ...ter], plates, divs }
-  }, [colors])
+  }, [colors, parts])
 
   const mats = useMemo(
     () => ({

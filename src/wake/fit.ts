@@ -33,11 +33,14 @@ function keyBox(k: Key, out: THREE.Box3) {
     out.expandByPoint(new THREE.Vector3(x0, y0, z0))
     out.expandByPoint(new THREE.Vector3(x1, y1, z1))
   }
-  const tip = c.plate > 0.5 ? SPAN.sideWall.x + SPAN.sideWall.t / 2 : SPAN.tip
-  add(-tip, tip, PRI.y0 + c.m * DIP_Y[0], PRI.y1, PRI.z0, PRI.z1)
-  if (c.sec > 0.5) add(-tip, tip, SEC.y0, SEC.y1, SEC.z0, SEC.z1)
-  if (c.ter > 0.5) add(-tip, tip, TER.y0, TER.y1, TER.z0, TER.z1)
-  if (c.plate > 0.5) add(-tip, tip, SPAN.sideWall.y0, SPAN.sideWall.y1, SPAN.sideWall.z0, SPAN.sideWall.z1)
+  // the real parts (intro) span the finished wing: all three elements, the M dip and the endplates
+  const real = k.show.length > 0
+  const plate = real || c.plate > 0.5
+  const tip = plate ? SPAN.sideWall.x + SPAN.sideWall.t / 2 : SPAN.tip
+  add(-tip, tip, PRI.y0 + (real ? 1 : c.m) * DIP_Y[0], PRI.y1, PRI.z0, PRI.z1)
+  if (real || c.sec > 0.5) add(-tip, tip, SEC.y0, SEC.y1, SEC.z0, SEC.z1)
+  if (real || c.ter > 0.5) add(-tip, tip, TER.y0, TER.y1, TER.z0, TER.z1)
+  if (plate) add(-tip, tip, SPAN.sideWall.y0, SPAN.sideWall.y1, SPAN.sideWall.z0, SPAN.sideWall.z1)
   if (k.tire > 0.5) add(-TIRE.x, TIRE.x, 0, TIRE.y1, TIRE.z0, TIRE.z1)
   return out
 }

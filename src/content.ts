@@ -59,7 +59,7 @@ export const evolution: Stage[] = [
     when: 'Mar 2026',
     title: 'Airfoil trade study',
     finding:
-      'About fifteen airfoils were run in 2D in Ansys Fluent, with K-Omega and SST K-Omega, at a 305 mm chord fixed by the rules. E423 gave the best lift-to-drag balance for the main element and S1223 for the flap.',
+      'Fifteen airfoils were run in 2D in Ansys Fluent at a 305 mm chord, simulated using the SST K-Omega turbulence model. E423 gave the best lift-to-drag balance for the main element and S1223 for the flap.',
     decision: 'Main element E423, secondary S1223. A second element turns the wake as well as adding load.',
     verdict: 'carried',
     figures: [
@@ -74,7 +74,7 @@ export const evolution: Stage[] = [
     title: 'Two-element setups',
     finding:
       'With the pair chosen, ten setups placed a 200 mm S1223 behind the E423. They varied the flap’s height above the main element’s trailing edge (0–20 mm), the distance between leading edges (200–300 mm), the main chord (305–355 mm) and both angles of attack, and logged downforce and drag for each.',
-    decision: 'Setup 9 was carried forward: a 355 mm main element at −5° and the flap at −15°, 300 mm behind it and 10 mm above its trailing edge. The deck credits the flap with about 30 N per metre of span.',
+    decision: 'Setup 9 was carried forward: a 355 mm main element at −5° and the flap at −15°, 300 mm behind it and 10 mm above its trailing edge. The deck credits the flap with about 30 N per meter of span.',
     verdict: 'carried',
     figures: [
       { src: cfd('a3_2d_second-element-aoa-sweep-10-to-4deg'), caption: 'Setups 10, 9, 8, 6, 5 and 4: the two-element section. Circles mark the slot flow.', kind: 'cfd' },
@@ -87,7 +87,7 @@ export const evolution: Stage[] = [
     title: 'The M-loft',
     finding:
       'The first 3D run lofted a single element into an M. Its wake splits into two arches, steering air around the front tires instead of into them.',
-    decision: 'The M-shaped centre became a defining feature of the wing.',
+    decision: 'The M-shaped center became a defining feature of the wing.',
     verdict: 'carried',
     figures: [
       { src: cfd('b1_3d_m-loft-single-element-wake-velocity'), caption: 'Velocity iso-surface behind the M-lofted element: two arches of wake.', kind: 'cfd' },
@@ -101,7 +101,7 @@ export const evolution: Stage[] = [
     title: 'Endplates',
     finding:
       'Endplates were studied as vortex generators. They cut downwash and keep the tip vortices narrow, so the vortices stay off the wheels.',
-    decision: 'Endplates added to both tips. The final build uses 5 mm plates.',
+    decision: 'Endplates added to both tips. They were designed around a 0.200 in (5 mm) honeycomb panel, but the built wing uses 1/8 in (3.2 mm) acrylic instead.',
     verdict: 'carried',
     figures: [
       { src: cfd('b8_3d_endplate-tip-vortex-velocity'), caption: 'Velocity around the tip vortex curling off the endplate, 0 to 26.5 m/s.', kind: 'cfd' },
@@ -118,8 +118,8 @@ export const evolution: Stage[] = [
     when: 'Apr 24',
     title: 'Two elements meet the tire',
     finding:
-      'Setup 11 fixed the element spacing and put a Hoosier 16×7.5 tire in the domain. The low-velocity wake still hit the tire.',
-    decision: 'Two elements are not enough to clear the tire. A third element is needed.',
+      'The two-element wing went into a domain with a Hoosier 16×7.5 tire. The low-velocity wake still hit the tire.',
+    decision: 'Two elements are not enough to clear the tire. Setup 11 is Setup 9 with a third element added: an S1223 with a 100 mm chord at −30°.',
     verdict: 'revised',
     dims: {
       title: 'Setup 11 layout, kept for the final wing',
@@ -131,7 +131,7 @@ export const evolution: Stage[] = [
         ['Element stack', '570 ± 0.5 mm, front to back'],
         ['Endplates', '575 × 240 mm, 5 mm thick at most'],
         ['Outer bay', '525 mm between plates'],
-        ['M-centre', '312 mm, fin to fin'],
+        ['M-center', '312 mm, fin to fin'],
         ['Half span', '686 mm, so 1372 mm across the car'],
       ],
     },
@@ -147,7 +147,7 @@ export const evolution: Stage[] = [
     when: 'Apr 29',
     title: 'The third element',
     finding:
-      'Setup 12 adds an S1223 at 45° with a 100 mm chord. The wake now lifts up and over the tire. Scaled to the track width, the wing spans 1372 mm.',
+      'Setup 12 steepens the third element, the 100 mm S1223, from 30° to 45°. The wake now lifts up and over the tire. Scaled to the track width, the wing spans 1372 mm.',
     decision: 'Final aerodynamic layout: three elements, 215 N of downforce (conservative).',
     verdict: 'final',
     figures: [
@@ -158,26 +158,8 @@ export const evolution: Stage[] = [
     ],
   },
   {
-    id: 'car',
-    n: '07',
-    when: 'Apr 28 – May 5',
-    title: 'Nose cone and full car',
-    finding:
-      'A gooseneck nose cone was studied in 2D, then combined with the wing and a simplified club monocoque (holes and cockpit closed) for a full-car run. The necked nose sends fast, low-pressure air under the car.',
-    decision: 'The nose and wing work together. The low-pressure zone underneath adds downforce and could feed bottom-fed cooling.',
-    verdict: 'carried',
-    figures: [
-      { src: cfd('g1_3d_full-car-assembly-velocity-pathlines'), caption: 'Full-car pathlines over the wing, nose cone and monocoque, 0 to 40.8 m/s.', kind: 'cfd' },
-      { src: cfd('g2_side-streamlines-full-car-nosecone-and-wing'), caption: 'Side streamlines: the flow stays attached over the nose.', kind: 'cfd' },
-      { src: cfd('f6_2d_nosecone-velocity-magnitude'), caption: '2D nose cone, velocity magnitude, 0 to 19.4 m/s.', kind: 'cfd' },
-      { src: cfd('f3_2d_nosecone-static-pressure'), caption: '2D nose cone, static pressure. Suction under the curved lower surface.', kind: 'cfd' },
-      { src: cfd('f5_2d_nosecone-velocity-z'), caption: '2D nose cone, vertical velocity: downwash and upwash.', kind: 'cfd' },
-      { src: cfd('f4_2d_nosecone-total-pressure'), caption: '2D nose cone, total pressure, with the low-pressure wake behind.', kind: 'cfd' },
-    ],
-  },
-  {
     id: 'fea',
-    n: '08',
+    n: '07',
     when: 'May 18',
     title: 'Structure check',
     finding:
@@ -188,12 +170,12 @@ export const evolution: Stage[] = [
   },
   {
     id: 'solid',
-    n: '09',
+    n: '08',
     when: 'Jun – Oct 6',
     title: 'Design freeze and materials',
     finding:
-      'The spring freeform became one full-width, three-element solid with a lofted M-centre. Until mid-September, manufacturing was only discussed in general terms, with no materials chosen. A Sep 17 review with the club president led to a near-final model on Sep 21. The outer vertical wall became a flat plate, and angled inner plates were proposed and turned down. The general design was frozen on Sep 23.',
-    decision: 'Sep 25: the sponsor confirmed in writing that it doesn’t use carbon fibre, so on the professor’s advice the skin became fiberglass. Oct 6: CNC access and foam cost ruled out machining, so the elements would be 3D printed.',
+      'The spring freeform became one full-width, three-element solid with a lofted M-center. Until mid-September, manufacturing was only discussed in general terms, with no materials chosen. A Sep 17 review with the club president led to a near-final model on Sep 21. The outer vertical wall became a flat plate, and angled inner plates were proposed and turned down. The general design was frozen on Sep 23.',
+    decision: 'Sep 25: the sponsor confirmed in writing that it doesn’t use carbon fiber, so on the professor’s advice the skin became fiberglass. Oct 6: CNC access and foam cost ruled out machining, so the elements would be 3D printed.',
     verdict: 'revised',
     figures: [
       { src: cad('6_1_initial_freeform'), caption: 'Jun 1: the initial freeform surface.', kind: 'cad' },
@@ -202,12 +184,12 @@ export const evolution: Stage[] = [
   },
   {
     id: 'dfm',
-    n: '10',
+    n: '09',
     when: 'Oct 20 – 25',
     title: 'Designed for the printer',
     finding:
       'On Oct 20 the vendor list was cut and the order moved to another supplier. That supplier later processed it without telling the team. Test prints started on Oct 22, held together with pins generated by the slicing software.',
-    decision: 'Oct 25: ribs and part splits were modelled directly in SolidWorks. Each element became printed sections around aluminium ribs, with dowel holes through the stack. The sections were sized for the Bambu Lab H2D Pro, and even then each one only fit laid across the diagonal of its print bed.',
+    decision: 'Oct 25: ribs and part splits were modeled directly in SolidWorks. Each element became printed sections around aluminum ribs, with dowel holes through the stack. The sections were sized for the Bambu Lab H2D Pro, and even then each one only fit laid across the diagonal of its print bed.',
     verdict: 'revised',
     figures: [
       { src: cad('10_27_assembly_wireframe', 'png'), caption: 'Oct 27: the assembly in wireframe.', kind: 'cad' },
@@ -218,12 +200,12 @@ export const evolution: Stage[] = [
   },
   {
     id: 'rev',
-    n: '11',
+    n: '10',
     when: 'Oct 31 – Nov 6',
     title: 'Lighter, then reprinted',
     finding:
-      'Oct 31: tolerances were adjusted and the parts shelled to cut weight. The centre lost one rib, which also meant fewer parts to assemble. Nov 4: the first secondary and tertiary elements were printed, but they were too dense once reinforcement was added. They were re-shelled and reprinted. The tertiary elements started out 3D printed but were later replaced with wood.',
-    decision: 'Nov 6: tolerances were opened up for the aluminium rods and the assembly file was reorganised.',
+      'Oct 31: tolerances were adjusted and the parts shelled to cut weight. The center lost one rib, which also meant fewer parts to assemble. Nov 4: the first secondary and tertiary elements were printed, but they were too dense once reinforcement was added. They were re-shelled and reprinted. The tertiary is printed the same way as the other two elements.',
+    decision: 'Nov 6: tolerances were opened up for the aluminum rods and the assembly file was reorganized.',
     verdict: 'revised',
     figures: [
       { src: cad('10_31_revision', 'png'), caption: 'Oct 31: the SD_Assem_10_31 feature tree.', kind: 'cad' },
@@ -234,12 +216,12 @@ export const evolution: Stage[] = [
   },
   {
     id: 'final',
-    n: '12',
+    n: '11',
     when: 'Nov 10 – 17',
     title: 'Final CAD and cut files',
     finding:
       'Nov 10: an outer plate was laser cut first to check its angles and how it connected to the elements. Nov 17: the rib file was set up for the waterjet.',
-    decision: 'The final model has 61 parts: 18 printed element sections, 5 M-centre pieces, 16 aluminium ribs, 4 walls and 18 dowels.',
+    decision: 'The final model has 61 parts: 18 printed element sections, 5 M-center pieces, 16 aluminum ribs, 4 walls and 18 dowels.',
     verdict: 'final',
     figures: [
       { src: cad('screenshot-2026-11-22-112727', 'png'), caption: 'Final assembly, see-through.', kind: 'cad' },
@@ -264,7 +246,7 @@ export const buildSteps: BuildStep[] = [
     n: 'B1',
     when: 'Oct 22 – Nov 4',
     title: 'Print the element sections',
-    body: 'Test prints began on Oct 22 on a Bambu Lab H2D Pro. Even cut into three sections, each element was too long to print square on the bed, so every section was laid across the bed’s diagonal. Long, thin shells failed often before the settings were right. The first secondaries and tertiary (Nov 4) came out too dense, so they were re-shelled and reprinted. The printed tertiaries were later replaced with wood.',
+    body: 'Test prints began on Oct 22 on a Bambu Lab H2D Pro. Even cut into three sections, each element was too long to print square on the bed, so every section was laid across the bed’s diagonal. Long, thin shells failed often before the settings were right. The first secondaries and tertiaries (Nov 4) came out too dense, so they were re-shelled and reprinted. The tertiary is printed the same way as the other two elements.',
     photos: [
       { src: build('img_3340'), caption: 'A section mid-print.' },
       { src: build('img_1121'), caption: 'Printed element sections.' },
@@ -281,7 +263,7 @@ export const buildSteps: BuildStep[] = [
     photos: [
       { src: build('img_1147'), caption: 'Test assembly.' },
       { src: build('img_3402'), caption: 'Mock-up of one side of the final assembly.' },
-      { src: build('img_3796'), caption: 'Checking the printed parts on the aluminium rods.' },
+      { src: build('img_3796'), caption: 'Checking the printed parts on the aluminum rods.' },
     ],
   },
   {
@@ -293,7 +275,7 @@ export const buildSteps: BuildStep[] = [
     photos: [
       { src: build('img_1201'), caption: 'The team at the waterjet.' },
       { src: build('img_1202'), caption: 'Running the cut.' },
-      { src: build('img_3711'), caption: 'Finished aluminium ribs.' },
+      { src: build('img_3711'), caption: 'Finished aluminum ribs.' },
     ],
   },
   {
@@ -301,7 +283,7 @@ export const buildSteps: BuildStep[] = [
     n: 'B4',
     when: 'Nov 30',
     title: 'Deburr ribs, thread rods',
-    body: 'The cut ribs were deburred. Aluminium rod was cut into inserts and threaded with a die in a vise. Every element section and rib slides onto these rods, like meat on a kebab.',
+    body: 'The cut ribs were deburred. Aluminum rod was cut into inserts and threaded with a die in a vise. Every element section and rib slides onto these rods, like meat on a kebab.',
     photos: [
       { src: build('img_1228'), caption: 'Cutting rod into assembly inserts.' },
       { src: build('img_3776'), caption: 'Threading a rod with a die in the vise.' },
@@ -312,7 +294,7 @@ export const buildSteps: BuildStep[] = [
     n: 'B5',
     when: 'Nov 30 – Dec 1',
     title: 'Stack and bond',
-    body: 'Each small element is three printed pieces with aluminium ribs between them. Sections and ribs were first JB Welded together on the threaded rods, then the stack was compacted in a vise and clamps while it cured. Only once the bond had set did any fiberglass go on. All the individual elements were finished on Dec 1.',
+    body: 'Each small element is three printed pieces with aluminum ribs between them. Sections and ribs were first JB Welded together on the threaded rods, then the stack was compacted in a vise and clamps while it cured. Only once the bond had set did any fiberglass go on. All the individual elements were finished on Dec 1.',
     photos: [
       { src: build('img_3777'), caption: 'Ribs and printed sections before compaction.' },
       { src: build('img_3779'), caption: 'Compacting the stack in a vise while the JB Weld cures.' },
@@ -326,7 +308,7 @@ export const buildSteps: BuildStep[] = [
     n: 'B6',
     when: 'Dec 1 – 3',
     title: 'Fiberglass wet layup',
-    body: 'Fiberglass replaced the carbon fibre the sponsor couldn’t supply. Over three days in the fume hood, each subassembly was wet with resin and wrapped in two layers of fiberglass cloth, then trimmed once cured. The bright print colours show through the glass.',
+    body: 'Fiberglass replaced the carbon fiber the sponsor couldn’t supply. Over three days in the fume hood, each subassembly was wet with resin and wrapped in two layers of fiberglass cloth, then trimmed once cured. The bright print colors show through the glass.',
     photos: [
       { src: build('img_3514'), caption: 'Sizing the fiberglass before it is wet out.' },
       { src: build('img_3515'), caption: 'Resin onto the bonded secondary element.' },
@@ -355,7 +337,7 @@ export const buildSteps: BuildStep[] = [
     n: 'B8',
     when: 'Dec 4 – 7',
     title: 'Final assembly',
-    body: 'On Dec 4 the primary elements were clamped to the centre and inner walls so everything cured in alignment. Final assembly followed on Dec 7.',
+    body: 'On Dec 4 the primary elements were clamped to the center and inner walls so everything cured in alignment. Final assembly followed on Dec 7.',
     photos: [
       { src: build('img_3844'), caption: 'The final bond, clamped to hold alignment while it cures.' },
       { src: build('img_1248'), caption: 'The finished subassemblies.' },
@@ -367,9 +349,9 @@ export const buildSteps: BuildStep[] = [
     n: 'B9',
     when: 'Dec 7',
     title: 'Paint',
-    body: 'Until paint, the bright print colours still showed through the glass. The wing went back into the fume hood on Dec 7 and was sprayed with Rust-Oleum 2X Ultra Cover paint and primer.',
+    body: 'Until paint, the bright print colors still showed through the glass. The wing went back into the fume hood on Dec 7 and was sprayed with Rust-Oleum 2X Ultra Cover paint and primer.',
     photos: [
-      { src: build('paint_1275'), caption: 'Before paint: the wrapped wing, print colours still showing through the glass.' },
+      { src: build('paint_1275'), caption: 'Before paint: the wrapped wing, print colors still showing through the glass.' },
       { src: build('paint_1279'), caption: 'Spraying in the fume hood with Rust-Oleum 2X Ultra Cover paint and primer.' },
       { src: build('paint_1276'), caption: 'A coat going on in the fume hood.' },
     ],
@@ -390,11 +372,11 @@ export const bom: BomItem[] = [
   { item: '13 oz Bob Smith epoxy, 20 min Finish-Cure', supplier: 'National Balsa', qty: 2, unit: 44.99 },
   { item: 'J-B Weld fiberglass resin, 1 qt', supplier: 'Home Depot', qty: 2, unit: 29.98 },
   { item: 'J-B Weld Original Cold Weld 2-part epoxy syringe', supplier: 'Home Depot', qty: 3, unit: 7.68 },
-  { item: 'Everbilt 1/4 in × 3 ft aluminium solid round rod', supplier: 'Home Depot', qty: 12, unit: 6.5 },
-  { item: 'Falken Design aluminium composite (ACM) sheet, 36 × 36 × 1/8 in, white', supplier: 'Home Depot', qty: 1, unit: 69.93 },
+  { item: 'Everbilt 1/4 in × 3 ft aluminum solid round rod', supplier: 'Home Depot', qty: 12, unit: 6.5 },
+  { item: 'Falken Design aluminum composite (ACM) sheet, 36 × 36 × 1/8 in, white', supplier: 'Home Depot', qty: 1, unit: 69.93 },
   { item: '3M Max Strength spray', supplier: 'Lowes', qty: 1, unit: 18.98 },
   { item: '9/32 in B+G drill bit', supplier: 'Lowes', qty: 1, unit: 5.98 },
-  { item: 'Aluminium sheet, 36 × 36 × 1/8 in', supplier: 'Amazon', qty: 1, unit: 97.0 },
+  { item: 'Aluminum sheet, 36 × 36 × 1/8 in', supplier: 'Amazon', qty: 1, unit: 97.0 },
 ]
 
 export const videos = {

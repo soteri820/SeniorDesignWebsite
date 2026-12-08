@@ -3,7 +3,7 @@ import { useFrameLoop } from './SweepReadout'
 import { explore, num, sample, timeline } from './timeline'
 
 /*
- * Key for the colours on the model. The fields drawn in 3D are illustrative
+ * Key for the colors on the model. The fields drawn in 3D are illustrative
  * (textbook shapes, not the team's solver output), and the legend says so; the
  * numbers it quotes are the ranges from the team's own result plots.
  */
@@ -12,13 +12,13 @@ const MODES = {
     title: 'Pressure on the wing, speed in the trails',
     lo: 'Low / slow',
     hi: 'High / fast',
-    note: 'Illustrative, not solver output. The team’s CFD ran −216 to +137 Pa on the surfaces and 0 to 33.8 m/s in the flow.',
+    note: 'Colors sketch the idea only. The team’s CFD ran −216 to +137 Pa on the surfaces and 0 to 33.8 m/s in the flow.',
   },
   fea: {
     title: 'Bending stress',
     lo: 'Low',
     hi: 'High',
-    note: 'Illustrative, not solver output. The team’s FEA peaked at 30 MPa von Mises, with 7 mm maximum deflection.',
+    note: 'Colors sketch the idea only. The team’s FEA peaked at 30 MPa von Mises, with 7 mm maximum deflection.',
   },
 }
 
@@ -51,6 +51,7 @@ export default function FieldLegend() {
         <span className="wk-legend__lo" />
         <span className="wk-legend__hi" />
       </span>
+      <span className="wk-legend__flag">Illustrative · not solver output</span>
       <span className="wk-legend__note" />
     </div>
   )
