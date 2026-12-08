@@ -65,8 +65,8 @@ type StageKey = Pick<Key, 'cam' | 'look'> & Partial<Key>
 const stage = (k: StageKey): Key => ({ ...BASE, ...k })
 
 export const keys: Key[] = [
-  // 0 intro: the finished wing
-  stage({ cam: [1.7, 0.8, 2.5], look: [-0.38, 0.12, 0.26], show: ALL, wrap: 1 }),
+  // 0 intro: the finished wing, auto-framed into the right two-thirds of the screen (Rig in WakeScene)
+  stage({ cam: [1.7, 0.8, 2.5], look: [-0.38, 0.12, 0.26], show: ALL, wrap: 1, fit: 1 }),
   // 1 airfoil study: the candidate profiles, extruded straight, flip by until the E423 locks (airfoilAt). Side-on.
   stage({ cam: [2.55, 0.22, 0.25], look: [0, 0.12, 0], concept: c({ pri: 1 }), cfd: 1, flow: flow(0.05, 0, 0), fit: 1 }),
   // 2 two-element setups: the S1223 moves through the setups in the weekly notes, then locks on setup 9 (poseAt)

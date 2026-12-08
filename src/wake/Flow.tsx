@@ -15,15 +15,33 @@ import { poseFlap, poseMain, type Pose } from './setups'
  *
  * rake 0: a dense 2D sheet just outside the tip, read against the end profile
  * (stages 01–02, which were 2D studies). rake 1: lines across the whole span.
+ * Behind both, a fainter field of lines seeded over the whole inflow plane, so
+ * the flow fills the space rather than sitting in a few sheets.
  */
 
-const NZ = 120
+const NZ = 300
 const Z_IN = 1.0
 const Z_OUT = -1.75
 const LINES = 56
 const SPANS = [-0.7, -0.5, -0.33, -0.12, 0.12, 0.33, 0.5, 0.7]
 const HEIGHTS = [0.02, 0.05, 0.08, 0.13, 0.17, 0.22, 0.28]
 const SHEET_X = 0.79
+
+// the background field: a jittered grid of seeds over the whole inflow plane
+const FIELD_COLS = 22
+const FIELD_ROWS = 10
+const hash = (n: number) => {
+  const v = Math.sin(n * 127.1 + 311.7) * 43758.5453
+  return v - Math.floor(v)
+}
+const FIELD = Array.from({ length: FIELD_COLS * FIELD_ROWS }, (_, k) => {
+  const c = k % FIELD_COLS
+  const r = Math.floor(k / FIELD_COLS)
+  const x = -1.35 + (2.7 * (c + 0.15 + 0.7 * hash(k))) / FIELD_COLS
+  const y = 0.015 + (0.75 * (r + 0.1 + 0.8 * hash(k + 991))) / FIELD_ROWS
+  return { x, y, a: 0.32 + 0.25 * hash(k + 4219) }
+})
+const TOTAL = LINES + FIELD.length
 
 // obstacle envelope of the element stack, binned along the chord
 const BINS = 96
@@ -40,6 +58,29 @@ const envelope = (): Envelope => ({ lo: new Float32Array(BINS), hi: new Float32A
 function clear(e: Envelope) {
   e.lo.fill(Infinity)
   e.hi.fill(-Infinity)
+}
+
+/*
+ * Round off an envelope with a parabolic dilation, so the lines meet a smooth
+ * bump that tapers in front of the leading edge and behind the trailing edge
+ * instead of a cliff they have to kink around.
+ */
+const BIN_W = (ZB1 - ZB0) / BINS
+const ROUND = 9 // curvature of the taper (per metre², in y per z²)
+const REACH = 12 // bins either side
+function round(src: Envelope, out: Envelope) {
+  for (let b = 0; b < BINS; b++) {
+    let lo = Infinity
+    let hi = -Infinity
+    for (let k = Math.max(0, b - REACH); k <= Math.min(BINS - 1, b + REACH); k++) {
+      if (src.lo[k] === Infinity) continue
+      const d = ROUND * ((k - b) * BIN_W) ** 2
+      if (src.lo[k] + d < lo) lo = src.lo[k] + d
+      if (src.hi[k] - d > hi) hi = src.hi[k] - d
+    }
+    out.lo[b] = lo
+    out.hi[b] = hi
+  }
 }
 
 /** Add a closed profile's outline to an envelope (edges sampled finely so no bin is skipped). */
@@ -99,7 +140,7 @@ void main() {
 
 export default function Flow({ tire }: { tire: { x: number; y: number; z: number; r: number; w: number } }) {
   const { geometry, material } = useMemo(() => {
-    const max = LINES * (NZ - 1) * 2
+    const max = TOTAL * (NZ - 1) * 2
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(max * 3), 3).setUsage(THREE.DynamicDrawUsage))
     g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(max * 3), 3).setUsage(THREE.DynamicDrawUsage))
@@ -121,6 +162,8 @@ export default function Flow({ tire }: { tire: { x: number; y: number; z: number
     () => ({
       outer: envelope(),
       centre: envelope(),
+      outerR: envelope(),
+      centreR: envelope(),
       ring: new Array<P2>(RING),
       flap: new Array<P2>(SECONDARY.length),
       ys: new Float32Array(NZ),
@@ -156,7 +199,7 @@ export default function Flow({ tire }: { tire: { x: number; y: number; z: number
     if (key === last.current) return
     last.current = key
 
-    const { outer, centre, ys, tmp, col } = work
+    const { outer, centre, outerR, centreR, ys, tmp, col } = work
     const pri = foilRing(foil.from, foil.to, foil.e, work.ring)
     for (let i = 0; i < pri.length; i++) pri[i] = poseMain(pri[i], pose)
     const flap = placeFlap(pose, work.flap)
@@ -169,6 +212,8 @@ export default function Flow({ tire }: { tire: { x: number; y: number; z: number
       if (m < 0.5) addProfile(centre, flap)
     }
     if (hasTer) addProfile(outer, TERTIARY)
+    round(outer, outerR)
+    round(centre, centreR)
     const yLE = pri[RING >> 1][1]
 
     const pos = geometry.attributes.position as THREE.BufferAttribute
@@ -178,32 +223,61 @@ export default function Flow({ tire }: { tire: { x: number; y: number; z: number
     let v = 0
     const zAt = (j: number) => Z_IN + ((Z_OUT - Z_IN) * j) / (NZ - 1)
 
-    for (let i = 0; i < LINES; i++) {
-      // rake 0: a dense sheet of heights at one station; rake 1: a grid across the span
-      const x0 = THREE.MathUtils.lerp(SHEET_X, SPANS[i % SPANS.length], rake)
-      const y0 = THREE.MathUtils.lerp(0.012 + (i * 0.36) / LINES, HEIGHTS[Math.floor(i / SPANS.length) % HEIGHTS.length], rake)
+    const blur = (radius: number) => {
+      const n = 2 * radius + 1
+      for (let j = 0; j < NZ; j++) {
+        let sum = 0
+        for (let k = -radius; k <= radius; k++) sum += ys[Math.min(NZ - 1, Math.max(0, j + k))]
+        tmp[j] = sum / n
+      }
+      ys.set(tmp)
+    }
+
+    for (let i = 0; i < TOTAL; i++) {
+      const field = i >= LINES
+      let x0: number
+      let y0: number
+      let lineAlpha = 1
+      if (field) {
+        const f = FIELD[i - LINES]
+        x0 = f.x
+        y0 = f.y
+        lineAlpha = f.a
+      } else {
+        // rake 0: a dense sheet of heights at one station; rake 1: a grid across the span
+        x0 = THREE.MathUtils.lerp(SHEET_X, SPANS[i % SPANS.length], rake)
+        y0 = THREE.MathUtils.lerp(0.012 + (i * 0.36) / LINES, HEIGHTS[Math.floor(i / SPANS.length) % HEIGHTS.length], rake)
+      }
+      // field lines past the tip pass the wing by; the sheet reads against the end profile
+      const routed = !field || Math.abs(x0) < SPAN.tip + 0.01
       const inCentre = Math.abs(x0) < SPAN.inner
-      const env = inCentre ? centre : outer
+      const env = inCentre ? centreR : outerR
+      const raw = inCentre ? centre : outer
       const yoff = inCentre ? m * dip(x0) : 0
       const below = y0 < yLE + yoff
 
-      // route around the stack: clamp to the envelope, blur, repeat
+      // route around the stack: clamp to the rounded envelope, blur, repeat
       const clamp = (y: number, j: number) => {
+        if (!routed) return y
         const b = bin(zAt(j))
         if (b < 0 || b >= BINS || env.lo[b] === Infinity) return y
-        return below ? Math.min(y, env.lo[b] + yoff - 0.008) : Math.max(y, env.hi[b] + yoff + 0.008)
+        return below ? Math.min(y, env.lo[b] + yoff - 0.01) : Math.max(y, env.hi[b] + yoff + 0.01)
       }
       for (let j = 0; j < NZ; j++) ys[j] = clamp(y0, j)
-      for (let pass = 0; pass < 4; pass++) {
-        for (let r = 0; r < 3; r++) {
-          for (let j = 0; j < NZ; j++) tmp[j] = (ys[Math.max(0, j - 2)] + ys[Math.max(0, j - 1)] + ys[j] + ys[Math.min(NZ - 1, j + 1)] + ys[Math.min(NZ - 1, j + 2)]) / 5
-          ys.set(tmp)
+      if (routed) {
+        for (let pass = 0; pass < 5; pass++) {
+          for (let r = 0; r < 3; r++) blur(4)
+          for (let j = 0; j < NZ; j++) ys[j] = Math.max(0.006, clamp(ys[j], j))
         }
-        for (let j = 0; j < NZ; j++) ys[j] = Math.max(0.006, clamp(ys[j], j))
+        // a last light pass takes the corners off what the clamp left
+        blur(2)
+        blur(2)
       }
 
       // build the segments, with the wake turned up behind the wing
       const near = y0 < 0.12 ? 1 : Math.exp(-(((y0 - 0.12) / 0.2) ** 2))
+      const out = Math.max(0, Math.abs(x0) - SPAN.tip)
+      const nearX = field ? Math.exp(-((out / 0.18) ** 2)) : 1
       let phase = ((i * 0.618034) % 1) * 0.2 // stagger the puffs from line to line
       let prev: [number, number, number, number] | null = null // x, y, z, speed
       let length = 0
@@ -211,19 +285,19 @@ export default function Flow({ tire }: { tire: { x: number; y: number; z: number
         const z = zAt(j)
         const spread = Math.abs(x0) > SPAN.inner ? arch * 0.09 * smooth(-0.3, -1.3, z) : 0
         const x = x0 + Math.sign(x0) * spread
-        const y = ys[j] + lift * 1.3 * near * smooth(-0.15, -0.6, z)
+        const y = ys[j] + lift * 1.3 * near * nearX * smooth(-0.15, -0.6, z)
         // speed: crowded under the wing is fast, over it slower, free stream in between
         const b = bin(z)
         let speed = 1
-        if (b >= 0 && b < BINS && env.lo[b] !== Infinity) {
-          speed += below ? 1.0 * Math.exp(-Math.abs(env.lo[b] + yoff - y) / 0.04) : -0.45 * Math.exp(-Math.abs(y - env.hi[b] - yoff) / 0.04)
+        if (routed && b >= 0 && b < BINS && raw.lo[b] !== Infinity) {
+          speed += below ? 1.0 * Math.exp(-Math.abs(raw.lo[b] + yoff - y) / 0.04) : -0.45 * Math.exp(-Math.abs(y - raw.hi[b] - yoff) / 0.04)
         }
         // the tire stops the line
         if (tires && Math.abs(Math.abs(x) - tire.x) < tire.w / 2 && (y - tire.y) ** 2 + (z - tire.z) ** 2 < tire.r ** 2) break
         if (prev) {
           const ds = Math.hypot(x - prev[0], y - prev[1], z - prev[2])
           const next = phase + ds / speed
-          const ends = (l: number, jj: number) => Math.min(1, l / 0.25) * Math.min(1, (NZ - 1 - jj) / 14)
+          const ends = (l: number, jj: number) => lineAlpha * Math.min(1, l / 0.25) * Math.min(1, (NZ - 1 - jj) / 35)
           const put = (px: number, py: number, pz: number, sp: number, ph: number, a: number) => {
             pos.setXYZ(v, px, py, pz)
             rainbow((sp - 0.55) / 1.25, col)

@@ -31,6 +31,9 @@ const lerp3 = (a: V3, b: V3, t: number, out: THREE.Vector3) =>
   out.set(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t)
 
 /* ---------------- camera ---------------- */
+// intro framing, as shares of the full viewport: the right two-thirds are 0.667 wide;
+// the rest is margin for the pointer parallax and the endplates' perspective
+const INTRO_SHARE = { w: 0.56, h: 0.6 }
 // the canvas sits under the story, so read the pointer from the window
 const mouse = { x: 0, y: 0 }
 if (typeof window !== 'undefined')
@@ -38,6 +41,45 @@ if (typeof window !== 'undefined')
     mouse.x = (e.clientX / window.innerWidth) * 2 - 1
     mouse.y = -((e.clientY / window.innerHeight) * 2 - 1)
   })
+
+// on load the reader can drag the wing around; the first bit of scroll hands the camera back to the story
+const spin = { yaw: 0, pitch: 0, drag: null as null | { x: number; y: number } }
+const atTop = () => window.scrollY < 1
+const NO_SPIN = 'a, button, input, label, h1, p, dl'
+if (typeof window !== 'undefined') {
+  const sync = () => {
+    const on = atTop() && !explore.on
+    document.documentElement.classList.toggle('wk-spin', on)
+    if (!on && spin.drag) {
+      spin.drag = null
+      document.documentElement.classList.remove('wk-spinning')
+    }
+  }
+  window.addEventListener('scroll', sync, { passive: true })
+  sync()
+  window.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || explore.on || !atTop()) return
+    if ((e.target as Element).closest?.(NO_SPIN)) return
+    e.preventDefault()
+    spin.drag = { x: e.clientX, y: e.clientY }
+    document.documentElement.classList.add('wk-spinning')
+  })
+  window.addEventListener('pointermove', (e) => {
+    if (!spin.drag) return
+    spin.yaw -= ((e.clientX - spin.drag.x) / window.innerWidth) * Math.PI * 1.6
+    spin.pitch += ((e.clientY - spin.drag.y) / window.innerHeight) * Math.PI * 0.9
+    spin.drag = { x: e.clientX, y: e.clientY }
+  })
+  const release = () => {
+    spin.drag = null
+    document.documentElement.classList.remove('wk-spinning')
+  }
+  window.addEventListener('pointerup', release)
+  window.addEventListener('pointercancel', release)
+}
+const off = new THREE.Vector3()
+const sph = new THREE.Spherical()
+
 function Rig() {
   const { camera, size } = useThree()
   const pos = useMemo(() => new THREE.Vector3(...keys[0].cam), [])
@@ -77,8 +119,28 @@ function Rig() {
     const s = sample(timeline.u)
     lerp3(s.a.cam, s.b.cam, s.t, tp)
     lerp3(s.a.look, s.b.look, s.t, tl)
+    // intro: the whole wing fits the right two-thirds of the screen at any aspect ratio,
+    // easing into the design stages' framing as the reader scrolls
+    const intro = 1 - smooth(0, 1, timeline.u)
+    const wide = size.width > 900
+    // the reader's drag orbits the camera about the wing (fit() below keeps it framed);
+    // once scrolled, unwind the shortest way back to the story's view
+    if (!atTop() || explore.on) {
+      spin.yaw = Math.atan2(Math.sin(spin.yaw), Math.cos(spin.yaw))
+      spin.yaw = THREE.MathUtils.damp(spin.yaw, 0, 4, dt)
+      spin.pitch = THREE.MathUtils.damp(spin.pitch, 0, 4, dt)
+    }
+    if (Math.abs(spin.yaw) > 1e-4 || Math.abs(spin.pitch) > 1e-4) {
+      sph.setFromVector3(off.subVectors(tp, tl))
+      const phi0 = sph.phi
+      sph.theta += spin.yaw
+      // stay above the floor and short of straight down
+      sph.phi = THREE.MathUtils.clamp(phi0 - spin.pitch, 0.12, 1.5)
+      spin.pitch = phi0 - sph.phi
+      tp.copy(tl).add(off.setFromSpherical(sph))
+    }
     // design stages: keep the model at the same share of the screen as parts are added
-    frame(s.a, s.b, s.t, cam, tp, tl)
+    frame(s.a, s.b, s.t, cam, tp, tl, wide ? { w: 0.5 + (INTRO_SHARE.w - 0.5) * intro, h: 0.5 + (INTRO_SHARE.h - 0.5) * intro } : undefined)
     // a little parallax from the pointer, and a slow drift in the finale
     pointer.current.x = THREE.MathUtils.damp(pointer.current.x, mouse.x, 2, dt)
     pointer.current.y = THREE.MathUtils.damp(pointer.current.y, mouse.y, 2, dt)
@@ -102,8 +164,10 @@ function Rig() {
     look.z = THREE.MathUtils.damp(look.z, tl.z, 3, dt)
     camera.position.copy(pos)
     camera.lookAt(look)
-    // the story cards sit on the left: frame the subject right of centre on wide screens
-    if (size.width > 900) cam.setViewOffset(size.width, size.height, -size.width * 0.13, 0, size.width, size.height)
+    // the story cards sit on the left: frame the subject right of centre on wide screens.
+    // The intro centres it on the right two-thirds (2/3 of the width, i.e. 1/6 right of centre).
+    const shift = 0.13 + (1 / 6 - 0.13) * intro
+    if (wide) cam.setViewOffset(size.width, size.height, -size.width * shift, 0, size.width, size.height)
     else if (cam.view) cam.clearViewOffset()
   })
   return null
