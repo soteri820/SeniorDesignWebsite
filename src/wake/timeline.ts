@@ -188,7 +188,6 @@ export const explore = {
   on: false,
   explode: 0,
   // what the reader has switched on
-  model: true,
   glass: true,
   paint: false, // gloss black on, or the raw print colours
   // a camera move requested by double-clicking something (consumed by the rig)

@@ -45,12 +45,12 @@ export default function Wake() {
     e.preventDefault()
     setShown({ shots, index })
   }
-  // what is switched on while exploring: the model, the fiberglass, the gloss-black paint
-  const [layers, setLayers] = useState({ model: true, glass: true, paint: false })
-  const toggle = useCallback((key: 'model' | 'glass' | 'paint') => {
+  // what is switched on while exploring: the fiberglass, the gloss-black paint
+  const [layers, setLayers] = useState({ glass: true, paint: false })
+  const toggle = useCallback((key: 'glass' | 'paint') => {
     explore[key] = !explore[key]
     explore.fly = null
-    setLayers({ model: explore.model, glass: explore.glass, paint: explore.paint })
+    setLayers({ glass: explore.glass, paint: explore.paint })
   }, [])
   const gl = useMemo(hasWebGL, [])
   const [streamlines, setStreamlines] = useState(view.streamlines)
@@ -62,14 +62,13 @@ export default function Wake() {
   const enterExplore = useCallback(() => {
     // start from whatever the story is showing: exploded during the build, closed in the finale
     explore.explode = keys[k].explode
-    explore.model = true
     explore.glass = keys[k].wrap > 0.5
     // painted if the story has already reached the paint
     explore.paint = k >= PAINT_KEY
     explore.fly = null
     explore.on = true
     setExplode(explore.explode)
-    setLayers({ model: explore.model, glass: explore.glass, paint: explore.paint })
+    setLayers({ glass: explore.glass, paint: explore.paint })
     setExploring(true)
   }, [k])
   const exitExplore = useCallback(() => {
@@ -84,7 +83,7 @@ export default function Wake() {
     root.style.overflow = 'hidden'
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') exitExplore()
-      const key = ({ m: 'model', g: 'glass', p: 'paint' } as const)[e.key.toLowerCase()]
+      const key = ({ g: 'glass', p: 'paint' } as const)[e.key.toLowerCase()]
       if (key && !e.ctrlKey && !e.metaKey && !e.altKey) toggle(key)
     }
     window.addEventListener('keydown', onKey)
@@ -275,7 +274,6 @@ export default function Wake() {
           <div className="wk-explore__row wk-explore__layers">
             {(
               [
-                ['model', 'Model', 'M'],
                 ['glass', 'Fiberglass', 'G'],
                 ['paint', 'Paint', 'P'],
               ] as const
@@ -285,7 +283,6 @@ export default function Wake() {
                 type="button"
                 className="wk-toggle"
                 aria-pressed={layers[key]}
-                disabled={key !== 'model' && !layers.model}
                 onClick={() => toggle(key)}
               >
                 {label} <kbd>{kbd}</kbd>

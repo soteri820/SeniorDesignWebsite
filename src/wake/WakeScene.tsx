@@ -235,13 +235,13 @@ function Wing() {
     ex.current = THREE.MathUtils.damp(ex.current, exTarget, 4, dt)
     const wire = explore.on ? 0 : num(s, (k) => k.wire)
     // the layup is triggered, not scrubbed: once past the threshold it plays through at its own pace
-    const wrapTarget = explore.on ? (explore.model && explore.glass ? 1 : 0) : num(s, (k) => k.wrap) > 0.5 ? 1 : 0
+    const wrapTarget = explore.on ? (explore.glass ? 1 : 0) : num(s, (k) => k.wrap) > 0.5 ? 1 : 0
     const rate = wrapTarget > wrap.current ? 0.42 : 1.4
     wrap.current += THREE.MathUtils.clamp(wrapTarget - wrap.current, -rate * dt, rate * dt)
     parts.forEach((p, i) => {
       const m = refs.current[i]
       if (!m) return
-      const target = explore.on ? (explore.model ? 1 : 0) : (s.a.show.includes(p.category) ? 1 - s.t : 0) + (s.b.show.includes(p.category) ? s.t : 0)
+      const target = explore.on ? 1 : (s.a.show.includes(p.category) ? 1 - s.t : 0) + (s.b.show.includes(p.category) ? s.t : 0)
       // stagger arrivals by row so parts fly in one after another
       appear.current[i] = THREE.MathUtils.damp(appear.current[i], target, 3 + p.delay * 4, dt)
       const a = appear.current[i]
