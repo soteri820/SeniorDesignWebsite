@@ -344,18 +344,29 @@ export const buildSteps: BuildStep[] = [
       { src: build('img_3913'), caption: 'Done, at the fume hood.' },
     ],
   },
-  {
-    id: 'paint',
-    n: 'B9',
-    when: 'Dec 7',
-    title: 'Paint',
-    body: 'Until paint, the bright print colors still showed through the glass. The wing went back into the fume hood on Dec 7 and was sprayed with Rust-Oleum 2X Ultra Cover paint and primer.',
-    photos: [
-      { src: build('paint_1275'), caption: 'Before paint: the wrapped wing, print colors still showing through the glass.' },
-      { src: build('paint_1279'), caption: 'Spraying in the fume hood with Rust-Oleum 2X Ultra Cover paint and primer.' },
-      { src: build('paint_1276'), caption: 'A coat going on in the fume hood.' },
-    ],
-  },
+]
+
+/* Paint: its own chapter after the photo wheel (spray-can reveal in the page). */
+export const paintStep: BuildStep = {
+  id: 'paint',
+  n: 'B9',
+  when: 'Dec 7',
+  title: 'Paint',
+  body: 'Until paint, the bright print colors still showed through the glass. The wing went back into the fume hood on Dec 7 and was sprayed with Rust-Oleum 2X Ultra Cover paint and primer.',
+  photos: [
+    { src: build('paint_1275'), caption: 'Before paint: the wrapped wing, print colors still showing through the glass.' },
+    { src: build('paint_1279'), caption: 'Spraying in the fume hood with Rust-Oleum 2X Ultra Cover paint and primer.' },
+    { src: build('paint_1276'), caption: 'A coat going on in the fume hood.' },
+  ],
+}
+
+/* The finished, painted wing: shown under the paint card. */
+export const paintFinished: BuildStep['photos'] = [
+  { src: build('paint_3965'), caption: 'The finished wing, gloss black, from the front.' },
+  { src: build('paint_3955'), caption: 'Three-quarter view: the endplate and all three elements.' },
+  { src: build('paint_3984'), caption: 'From the other side, showing the dip of the center section.' },
+  { src: build('paint_3949'), caption: 'Head-on, on its stand.' },
+  { src: build('paint_1281'), caption: 'The painted wing back in the lab.' },
 ]
 
 /* Bill of materials: what the build cost, item by item. */

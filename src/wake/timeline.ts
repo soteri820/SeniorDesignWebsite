@@ -39,6 +39,8 @@ export interface Key {
   flow: Flow
   wrap: number // fiberglass layup wrapped onto the parts
   fit?: number // 1: auto-frame the design-stage model at a constant screen share (fit.ts)
+  white?: number // 1: a white page, from the paint chapter to the end
+  centre?: number // 1: the wing centred on screen (the paint chapter, for the cans to swirl round)
 }
 
 /** Illustrative flow trails for the CFD stages. */
@@ -67,36 +69,42 @@ const stage = (k: StageKey): Key => ({ ...BASE, ...k })
 export const keys: Key[] = [
   // 0 intro: the finished wing, auto-framed into the right two-thirds of the screen (Rig in WakeScene)
   stage({ cam: [1.7, 0.8, 2.5], look: [-0.38, 0.12, 0.26], show: ALL, wrap: 1, fit: 1 }),
-  // 1 airfoil study: the candidate profiles, extruded straight, flip by until the E423 locks (airfoilAt). Side-on.
+  // 1 part title, Analysis & Design: the first extrusion, three-quarter view, nothing on it yet
+  stage({ cam: [2.1, 0.95, 1.7], look: [0, 0.1, 0], concept: c({ pri: 1 }), fit: 1 }),
+  // 2 airfoil study: the candidate profiles, extruded straight, flip by until the E423 locks (airfoilAt). Side-on.
   stage({ cam: [2.55, 0.22, 0.25], look: [0, 0.12, 0], concept: c({ pri: 1 }), cfd: 1, flow: flow(0.05, 0, 0), fit: 1 }),
-  // 2 two-element setups: the S1223 moves through the setups in the weekly notes, then locks on setup 9 (poseAt)
+  // 3 two-element setups: the S1223 moves through the setups in the weekly notes, then locks on setup 9 (poseAt)
   stage({ cam: [2.15, 0.2, 0.06], look: [0, 0.15, 0.02], concept: c({ pri: 1, sec: 1 }), cfd: 1, flow: flow(0.1, 0, 0), fit: 1 }),
-  // 3 M-loft: a single element lofted into the M. Head-on.
+  // 4 M-loft: a single element lofted into the M. Head-on.
   stage({ cam: [0, 0.45, 2.6], look: [0, 0.1, 0], concept: c({ pri: 1, m: 1 }), cfd: 1, flow: flow(0.07, 1, 1), fit: 1 }),
-  // 4 endplates: at the tip
+  // 5 endplates: at the tip
   stage({ cam: [1.5, 0.5, 1.05], look: [0.65, 0.15, 0], concept: c({ pri: 1, m: 1, plate: 1 }), cfd: 1, flow: flow(0.08, 1, 1) }),
-  // 5 two elements meet the tire: from behind, wake striking it
+  // 6 two elements meet the tire: from behind, wake striking it
   stage({ cam: [1.55, 1.65, 2.15], look: [0.3, 0.05, -0.4], concept: c({ pri: 1, sec: 1, m: 1, plate: 1 }), tire: 1, hit: 1, cfd: 1, flow: flow(0.1, 1, 1), fit: 1 }),
-  // 6 third element: nearly side-on, low, so the wake is seen lifting up and over the tire
+  // 7 third element: nearly side-on, low, so the wake is seen lifting up and over the tire
   stage({ cam: [2.6, 0.55, 0.35], look: [0.45, 0.18, -0.5], concept: c({ pri: 1, sec: 1, ter: 1, m: 1, plate: 1 }), tire: 1, hit: 1, cfd: 1, flow: flow(0.3, 1, 1), fit: 1 }),
-  // 7 structure check: stress colours, with the divider plates from the FEA model
+  // 8 structure check: stress colours, with the divider plates from the FEA model
   stage({ cam: [1.1, 1.75, 1.6], look: [0, 0.1, 0], concept: c({ pri: 1, sec: 1, ter: 1, m: 1, plate: 1, div: 1 }), fea: 1, fit: 1 }),
-  // 8 design freeze: still one solid body per element
+  // 9 design freeze: still one solid body per element
   stage({ cam: [1.45, 0.95, 1.95], look: [0, 0.14, 0], concept: c({ pri: 1, sec: 1, ter: 1, m: 1, plate: 1, div: 1 }), fit: 1 }),
-  // 9 designed for the printer: the real parts arrive, each element in three printed sections
+  // 10 designed for the printer: the real parts arrive, each element in three printed sections
   stage({ cam: [1.25, 0.85, 1.95], look: [0, 0.2, 0], show: ALL, explode: 0.45 }),
-  // 10 lighter, then reprinted
+  // 11 lighter, then reprinted
   stage({ cam: [-1.45, 0.95, 1.7], look: [0, 0.2, 0], show: ALL, explode: 0.6 }),
-  // 11 final CAD: the fiberglass layup flies on and wraps the elements
+  // 12 final CAD: the fiberglass layup flies on and wraps the elements
   stage({ cam: [1.5, 0.75, 2.15], look: [0, 0.14, 0], show: ALL, wrap: 1 }),
-  // 12 build intro: burst
+  // 13 build intro: burst
   stage({ cam: [0, 1.15, 4.2], look: [0, 0.28, 0], show: ALL, explode: 1, ring: 0 }),
-  // 13.. build steps: photo ring turns to each step
+  // 14.. build steps: photo ring turns to each step
   ...buildSteps.map((_, i): Key => stage({ cam: [0, 1.0, 4.1], look: [0, 0.3, 0], show: ALL, explode: 1, ring: i })),
+  // paint: the wheel flies out, the page turns white and the wing reassembles, centred; the
+  // spray cans swirl round it with the scroll (SprayCans, PaintFx) and leave it gloss black.
+  // The page stays white from here to the end.
+  stage({ cam: [0, 0.62, 2.7], look: [0, 0.12, 0], show: ALL, wrap: 1, white: 1, centre: 1, fit: 1 }),
   // budget: the assembled, wrapped wing, low and close
-  stage({ cam: [1.35, 0.42, 1.9], look: [0, 0.16, 0], show: ALL, wrap: 1 }),
+  stage({ cam: [1.35, 0.42, 1.9], look: [0, 0.16, 0], show: ALL, wrap: 1, white: 1 }),
   // last: reassembled, finale
-  stage({ cam: [-2.3, 1.05, 2.9], look: [0, 0.14, 0], show: ALL, wrap: 1 }),
+  stage({ cam: [-2.3, 1.05, 2.9], look: [0, 0.14, 0], show: ALL, wrap: 1, white: 1 }),
 ]
 
 /* ---------------- trade studies (stages 01 and 02) ----------------
@@ -104,8 +112,10 @@ export const keys: Key[] = [
  * touch or arrow keys step through the options instead (see Wake.tsx). Each
  * study ends on the option the team chose, which locks in with a check.
  */
-export const AIRFOIL_KEY = 1
-export const SETUP_KEY = 2
+export const DESIGN_KEY = 1 // part title: Analysis & Design
+export const AIRFOIL_KEY = 2
+export const SETUP_KEY = 3
+export const PAINT_KEY = keys.length - 3
 
 export interface Study {
   key: number // keyframe the study plays on
@@ -178,12 +188,66 @@ export const explore = {
   on: false,
   explode: 0,
   // what the reader has switched on
-  model: true,
-  photos: true,
   glass: true,
+  paint: false, // gloss black on, or the raw print colours
   // a camera move requested by double-clicking something (consumed by the rig)
   fly: null as null | { pos: V3; look: V3 },
 }
+
+/* ---------------- the build photo wheel ----------------
+ * The wheel's turn is tied to the page: scrolling through the build steps turns it,
+ * and dragging it scrolls the page (Wake.tsx), so the card on the left always
+ * matches the photos at the front. `s` is the continuous build step (0 .. n-1).
+ */
+// first build step's keyframe: the one after the burst, which is the first to show the wheel
+export const BUILD_KEY = keys.findIndex((k) => k.ring >= 0) + 1
+export const wheel = {
+  // angle of each step's middle on the wheel, increasing (set by PhotoRing once the photos load)
+  stepAngles: [] as number[],
+  radius: 1.6,
+  dragging: false,
+}
+// the current step's middle turns to face the camera head-on
+export const WHEEL_FRONT = 0
+// the burst (s = -1) holds the wheel this far short of the first step, so it turns in as the steps begin
+const LEAD = 0.6
+/** continuous build step for a scroll position: -1 at the burst, 0 .. n-1 through the steps */
+export const ringStep = (u: number) => Math.min(buildSteps.length - 1, Math.max(-1, u - BUILD_KEY))
+/** wheel angle (radians) for a continuous build step */
+export function wheelAngle(s: number) {
+  const a = wheel.stepAngles
+  if (!a.length) return 0
+  if (s < 0) return a[0] + s * LEAD
+  const i = Math.min(a.length - 2, Math.max(0, Math.floor(s)))
+  if (a.length === 1) return a[0]
+  return a[i] + (a[i + 1] - a[i]) * Math.min(1, Math.max(0, s - i))
+}
+/** the continuous build step that brings an angle to the front (inverse of wheelAngle) */
+export function wheelStep(angle: number) {
+  const a = wheel.stepAngles
+  if (a.length < 2) return 0
+  if (angle <= a[0]) return Math.max(-1, (angle - a[0]) / LEAD)
+  for (let i = 0; i < a.length - 1; i++) if (angle <= a[i + 1]) return i + (angle - a[i]) / (a[i + 1] - a[i])
+  return a.length - 1
+}
+
+/*
+ * The paint chapter, scrubbed by the scroll. PaintFx reads how far the reader is
+ * through the paint section and sets `swirl` (0 → 1: the cans come in, circle the
+ * wing and leave) and `coat` (0: the raw print colours under the glass, 1: the
+ * gloss black it was sprayed). SprayCans (3D) places the cans from `swirl` and
+ * publishes where each nozzle is on screen, so PaintFx can draw the spray from it.
+ */
+export interface Nozzle {
+  on: boolean // in the frame and spraying
+  x: number // screen position of the nozzle, CSS px
+  y: number
+  dx: number // unit screen direction of the spray
+  dy: number
+  reach: number // screen distance from the nozzle to the wing's middle, px
+}
+const nozzle = (): Nozzle => ({ on: false, x: 0, y: 0, dx: 1, dy: 0, reach: 100 })
+export const paint = { coat: 0, swirl: 0, nozzles: [nozzle(), nozzle()] }
 
 // reader preferences that hold for the whole story (the streamlines switch in the header)
 export const view = { streamlines: true }

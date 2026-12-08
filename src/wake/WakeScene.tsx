@@ -6,9 +6,10 @@ import { useWingParts, type Category } from '../three/WingModel'
 import { buildSteps } from '../content'
 import ConceptWing from './ConceptWing'
 import Flow from './Flow'
+import SprayCans from './SprayCans'
 import { frame } from './fit'
 import { LAYERS, layerWrap, makeSkin } from './layup'
-import { explore, keys, num, sample, thumb, timeline, type V3 } from './timeline'
+import { explore, keys, num, paint, ringStep, sample, thumb, timeline, wheel, wheelAngle, WHEEL_FRONT, type V3 } from './timeline'
 
 // front tires, placed where the team's CFD domain put them
 const TIRE = { x: 0.6, y: 0.2, z: -0.72, r: 0.2, w: 0.19 }
@@ -22,6 +23,11 @@ const COLORS: Record<Category, string> = {
   wall: '#cbbcf0', // City College lavender
   dowel: '#9aa1a8',
 }
+
+// the gloss black it was sprayed (Rust-Oleum 2X Ultra Cover), and the page behind the paint chapter
+const PAINTED = new THREE.Color('#0c0d0f')
+const DARK = new THREE.Color('#0a0c0e')
+const WHITE = new THREE.Color('#ffffff')
 
 const smooth = (a: number, b: number, x: number) => {
   const t = THREE.MathUtils.clamp((x - a) / (b - a), 0, 1)
@@ -166,7 +172,9 @@ function Rig() {
     camera.lookAt(look)
     // the story cards sit on the left: frame the subject right of centre on wide screens.
     // The intro centres it on the right two-thirds (2/3 of the width, i.e. 1/6 right of centre).
-    const shift = 0.13 + (1 / 6 - 0.13) * intro
+    // the paint chapter centres the wing between the two spray cans
+    const centred = num(s, (k) => k.centre ?? 0)
+    const shift = (0.13 + (1 / 6 - 0.13) * intro) * (1 - centred)
     if (wide) cam.setViewOffset(size.width, size.height, -size.width * shift, 0, size.width, size.height)
     else if (cam.view) cam.clearViewOffset()
   })
@@ -204,19 +212,36 @@ function Wing() {
       ),
     [parts],
   )
+  const base = useMemo(() => materials.map((m) => m.color.clone()), [materials])
+  const coat = useRef(-1)
+  const shownCoat = useRef(0)
   useFrame((_, dt) => {
     const s = sample(timeline.u)
+    // paint: the print colours go to gloss black while the spray cloud covers the wing;
+    // while exploring, the reader's Paint switch fades it on and off instead
+    shownCoat.current = explore.on ? THREE.MathUtils.damp(shownCoat.current, explore.paint ? 1 : 0, 6, dt) : paint.coat
+    const c = Math.abs(shownCoat.current - Math.round(shownCoat.current)) < 0.002 ? Math.round(shownCoat.current) : shownCoat.current
+    if (c !== coat.current) {
+      coat.current = c
+      materials.forEach((mat, i) => {
+        mat.color.copy(base[i]).lerp(PAINTED, c)
+        mat.roughness = 0.38 - 0.16 * c
+        mat.metalness = (parts[i].category === 'rib' || parts[i].category === 'dowel' ? 0.85 : 0) * (1 - c)
+      })
+      // the glass disappears under the paint
+      skins.forEach((ls) => ls.forEach((sk) => { (sk.material as THREE.MeshStandardMaterial).opacity = 0.27 * (1 - c) }))
+    }
     const exTarget = explore.on ? explore.explode : num(s, (k) => k.explode)
     ex.current = THREE.MathUtils.damp(ex.current, exTarget, 4, dt)
     const wire = explore.on ? 0 : num(s, (k) => k.wire)
     // the layup is triggered, not scrubbed: once past the threshold it plays through at its own pace
-    const wrapTarget = explore.on ? (explore.model && explore.glass ? 1 : 0) : num(s, (k) => k.wrap) > 0.5 ? 1 : 0
+    const wrapTarget = explore.on ? (explore.glass ? 1 : 0) : num(s, (k) => k.wrap) > 0.5 ? 1 : 0
     const rate = wrapTarget > wrap.current ? 0.42 : 1.4
     wrap.current += THREE.MathUtils.clamp(wrapTarget - wrap.current, -rate * dt, rate * dt)
     parts.forEach((p, i) => {
       const m = refs.current[i]
       if (!m) return
-      const target = explore.on ? (explore.model ? 1 : 0) : (s.a.show.includes(p.category) ? 1 - s.t : 0) + (s.b.show.includes(p.category) ? s.t : 0)
+      const target = explore.on ? 1 : (s.a.show.includes(p.category) ? 1 - s.t : 0) + (s.b.show.includes(p.category) ? s.t : 0)
       // stagger arrivals by row so parts fly in one after another
       appear.current[i] = THREE.MathUtils.damp(appear.current[i], target, 3 + p.delay * 4, dt)
       const a = appear.current[i]
@@ -274,61 +299,132 @@ function Tires() {
 }
 
 /* ---------------- build photos orbiting the exploded wing ---------------- */
-const photos = buildSteps.flatMap((b, si) => b.photos.map((p) => ({ src: thumb(p.src), full: p.src, step: si })))
-const R = 1.6
-function PhotoRing({ hiRes }: { hiRes: boolean }) {
+const photos = buildSteps.flatMap((b, si) => b.photos.map((p) => ({ src: thumb(p.src), step: si })))
+// photo height, the gap between neighbours and the wider gap between steps (world units of arc)
+const PH = 0.32
+const GAP = 0.05
+const STEP_GAP = 0.16
+// the current step's flat row: gap between photos, and the most photos in one row before it splits in two
+const ROW_GAP = 0.035
+const ROW_MAX = 5
+const tmpV = new THREE.Vector3()
+const ringQ = new THREE.Quaternion()
+const ringP = new THREE.Vector3()
+const facer = new THREE.Object3D()
+const groupQ = new THREE.Quaternion()
+const Y = new THREE.Vector3(0, 1, 0)
+function PhotoRing() {
   const textures = useTexture(photos.map((p) => p.src))
   const g = useRef<THREE.Group>(null)
   const refs = useRef<(THREE.Mesh | null)[]>([])
   const rot = useRef(0)
   const shown = useRef(0)
-  const items = useMemo(
-    () =>
-      photos.map((p, i) => {
-        const tex = textures[i]
-        tex.colorSpace = THREE.SRGBColorSpace
-        const img = tex.image as HTMLImageElement
-        const h = 0.36
-        const w = (h * img.width) / img.height
-        const ang = (i / photos.length) * Math.PI * 2
-        return { ...p, tex, w, h, ang }
-      }),
-    [textures],
-  )
-  // the angle that brings a step's middle photo to the front
-  const stepAngle = useMemo(
-    () =>
-      buildSteps.map((_, si) => {
-        // a step without photos yet faces the nearest earlier step that has some
-        for (let st = si; st >= 0; st--) {
-          const idx = items.map((it, i) => (it.step === st ? i : -1)).filter((i) => i >= 0)
-          if (idx.length) return items[idx[Math.floor(idx.length / 2)]].ang
-        }
-        return 0
-      }),
-    [items],
-  )
+  // lay the photos out by their real widths, so no two touch: each flat photo spans
+  // 2·atan(w/2R) of the wheel, plus a gap, with a wider gap where one step ends
+  const { items, R } = useMemo(() => {
+    const sized = photos.map((p, i) => {
+      const tex = textures[i]
+      tex.colorSpace = THREE.SRGBColorSpace
+      const img = tex.image as HTMLImageElement
+      return { ...p, tex, h: PH, w: (PH * img.width) / img.height }
+    })
+    const gapAfter = (i: number) => (i === sized.length - 1 || sized[i + 1].step !== sized[i].step ? STEP_GAP : GAP)
+    const span = (r: number) => sized.reduce((t, it, i) => t + 2 * Math.atan(it.w / (2 * r)) + gapAfter(i) / r, 0)
+    // the smallest radius (at least 1.6) at which the whole set fits once round
+    let r = 1.6
+    while (span(r) > Math.PI * 2) r += 0.02
+    let a = 0
+    const laid = sized.map((it, i) => {
+      const half = Math.atan(it.w / (2 * r))
+      const ang = a + half
+      a += 2 * half + gapAfter(i) / r
+      return { ...it, ang }
+    })
+    // the current step's photos also have a place in a flat row (two rows past ROW_MAX photos),
+    // laid out at full size around the row's centre; PhotoRing scales it to fit the screen
+    const rows = buildSteps.map((_, si) => {
+      const mine = laid.filter((it) => it.step === si)
+      const nRows = mine.length > ROW_MAX ? 2 : 1
+      const perRow = Math.ceil(mine.length / nRows)
+      const widths = Array.from({ length: nRows }, (_, ri) =>
+        mine.slice(ri * perRow, (ri + 1) * perRow).reduce((t, it, j) => t + it.w + (j ? ROW_GAP : 0), 0),
+      )
+      return { mine, nRows, perRow, widths, wide: Math.max(0, ...widths), tall: nRows * PH + (nRows - 1) * ROW_GAP }
+    })
+    const slots = laid.map((it) => {
+      const st = rows[it.step]
+      const j = st.mine.indexOf(it)
+      const ri = Math.floor(j / st.perRow)
+      let x = -st.widths[ri] / 2
+      for (const o of st.mine.slice(ri * st.perRow, j)) x += o.w + ROW_GAP
+      return { x: x + it.w / 2, y: st.tall / 2 - PH / 2 - ri * (PH + ROW_GAP) }
+    })
+    return { items: laid.map((it, i) => ({ ...it, slot: slots[i], row: rows[it.step] })), R: r }
+  }, [textures])
+  // how far each photo has come off the wheel into the current step's row (0 .. 1)
+  const lift = useRef<number[]>([])
+  // each step's middle on the wheel: the angle that brings it to the front
+  useEffect(() => {
+    wheel.radius = R
+    wheel.stepAngles = buildSteps.map((_, si) => {
+      const mine = items.filter((it) => it.step === si)
+      if (!mine.length) return 0
+      const first = mine[0]
+      const last = mine[mine.length - 1]
+      return (first.ang - Math.atan(first.w / (2 * R)) + last.ang + Math.atan(last.w / (2 * R))) / 2
+    })
+  }, [items, R])
   useFrame((state, dt) => {
     const s = sample(timeline.u)
-    // while exploring, the reader switches the wheel on and off
-    shown.current = THREE.MathUtils.damp(shown.current, explore.on ? (explore.photos ? 1 : 0) : num(s, (k) => (k.ring >= 0 ? 1 : 0)), 5, dt)
+    // the wheel belongs to the story: it is put away while exploring
+    shown.current = THREE.MathUtils.damp(shown.current, explore.on ? 0 : num(s, (k) => (k.ring >= 0 ? 1 : 0)), 5, dt)
     const vis = shown.current
-    const step = s.t < 0.5 ? s.a.ring : s.b.ring
-    const focus = Math.max(0, step)
-    // rotate so the focused step faces the camera (+Z); unwind the shortest way
-    let target = -stepAngle[focus] + 0.5
-    while (target - rot.current > Math.PI) target -= Math.PI * 2
-    while (target - rot.current < -Math.PI) target += Math.PI * 2
+    // the turn follows the scroll continuously, so dragging the wheel and scrolling the page are one motion
+    const cont = ringStep(timeline.u)
+    const focus = Math.max(0, Math.round(cont))
+    const target = -wheelAngle(cont) + WHEEL_FRONT
     // while exploring, the wheel holds still so it can be inspected
-    if (!explore.on) rot.current = THREE.MathUtils.damp(rot.current, target, 3, dt)
+    if (!explore.on) rot.current = THREE.MathUtils.damp(rot.current, target, wheel.dragging ? 14 : 6, dt)
+    // into the paint chapter the wheel doesn't shrink away: it flies outward, past the edges of the frame
+    const out = explore.on ? 0 : num(s, (k) => k.centre ?? 0)
     if (g.current) {
-      g.current.rotation.y = rot.current + (explore.on ? 0 : Math.sin(state.clock.elapsedTime * 0.3) * 0.02)
+      g.current.rotation.y = rot.current + out * 0.9 + (explore.on ? 0 : Math.sin(state.clock.elapsedTime * 0.3) * 0.02)
       g.current.visible = vis > 0.01
-      g.current.scale.setScalar(0.6 + vis * 0.4)
+      g.current.scale.setScalar(out > 0.001 ? 1 + out * out * 3.2 : 0.6 + vis * 0.4)
+      g.current.updateMatrixWorld()
     }
+    // the current step's row: parallel to the screen, at the depth of the wheel's front, in the
+    // part of the frame the build card leaves clear, scaled so every photo fits
+    const cam = state.camera as THREE.PerspectiveCamera
+    const wide = state.size.width > 900
+    const d = cam.position.distanceTo(tmpV.set(0, 0.3, R))
+    const visH = 2 * d * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2))
+    const visW = visH * cam.aspect
+    const gs = g.current?.scale.x ?? 1
+    if (g.current) groupQ.copy(g.current.quaternion).invert()
     items.forEach((it, i) => {
       const m = refs.current[i]
       if (!m) return
+      // lift the step on screen off the wheel; hand it back as the next one turns in
+      const near = explore.on ? 0 : smooth(0.62, 0.1, Math.abs(cont - it.step)) * (1 - out)
+      const f = (lift.current[i] = THREE.MathUtils.damp(lift.current[i] ?? 0, near, wheel.dragging ? 12 : 7, dt))
+      ringP.set(Math.sin(it.ang) * R, 0, Math.cos(it.ang) * R)
+      ringQ.setFromAxisAngle(Y, it.ang)
+      if (f < 0.001 || !g.current) {
+        m.position.copy(ringP)
+        m.quaternion.copy(ringQ)
+        m.scale.setScalar(1)
+      } else {
+        const row = it.row
+        const sc = Math.min(1, (visW * (wide ? 0.54 : 0.88)) / row.wide, (visH * 0.4) / row.tall)
+        facer.position.set((wide ? 0.05 * visW : 0) + it.slot.x * sc, -0.1 * visH + it.slot.y * sc, -d)
+        cam.localToWorld(facer.position)
+        g.current.worldToLocal(facer.position)
+        facer.quaternion.copy(groupQ).multiply(cam.quaternion)
+        m.position.copy(ringP).lerp(facer.position, f)
+        m.quaternion.copy(ringQ).slerp(facer.quaternion, f)
+        m.scale.setScalar(1 + (sc / gs - 1) * f)
+      }
       const mat = m.material as THREE.MeshBasicMaterial
       const isStep = explore.on || it.step === focus ? 1 : 0.28
       mat.opacity = THREE.MathUtils.damp(mat.opacity, vis * isStep, 5, dt)
@@ -340,53 +436,53 @@ function PhotoRing({ hiRes }: { hiRes: boolean }) {
         <mesh
           key={it.src}
           ref={(m) => { refs.current[i] = m }}
-          position={[Math.sin(it.ang) * R, (i % 2) * 0.12 - 0.06, Math.cos(it.ang) * R]}
+          position={[Math.sin(it.ang) * R, 0, Math.cos(it.ang) * R]}
           rotation={[0, it.ang, 0]}
-          onDoubleClick={(e) => {
-            if (!explore.on || !explore.photos) return
-            e.stopPropagation()
-            // fly to face this photo, close enough to fill the view
-            const m = e.object
-            const p = m.getWorldPosition(new THREE.Vector3())
-            const out = new THREE.Vector3(0, 0, 1).applyQuaternion(m.getWorldQuaternion(new THREE.Quaternion()))
-            const back = (it.h / 2 / Math.tan((17 * Math.PI) / 180)) * 1.4
-            explore.fly = { pos: p.clone().addScaledVector(out, back).toArray() as V3, look: p.toArray() as V3 }
-          }}
         >
           <planeGeometry args={[it.w, it.h]} />
           <meshBasicMaterial map={it.tex} transparent opacity={0} toneMapped={false} side={THREE.DoubleSide} />
         </mesh>
       ))}
-      {hiRes && (
-        <Suspense fallback={null}>
-          <HiResPhotos meshes={refs} />
-        </Suspense>
-      )}
     </group>
   )
 }
 
-// full-resolution photos, loaded only once the reader starts exploring the wheel
-function HiResPhotos({ meshes }: { meshes: { current: (THREE.Mesh | null)[] } }) {
-  const textures = useTexture(photos.map((p) => p.full))
-  useEffect(() => {
-    textures.forEach((tex, i) => {
-      const m = meshes.current[i]
-      if (!m) return
-      tex.colorSpace = THREE.SRGBColorSpace
-      tex.anisotropy = 8
-      const mat = m.material as THREE.MeshBasicMaterial
-      mat.map = tex
-      mat.needsUpdate = true
-    })
-  }, [textures, meshes])
-  return null
+/* the floor grid: dark lines on the dark page; once the page turns white the story drops it,
+   but while exploring it stays, drawn in light grey so it reads on the white */
+function Floor() {
+  const dark = useRef<THREE.GridHelper>(null)
+  const light = useRef<THREE.GridHelper>(null)
+  const lit = useRef(0)
+  useFrame((_, dt) => {
+    if (!dark.current || !light.current) return
+    const w = num(sample(timeline.u), (k) => k.white ?? 0)
+    lit.current = THREE.MathUtils.damp(lit.current, explore.on ? 1 : 0, 6, dt)
+    const set = (g: THREE.GridHelper, o: number) => {
+      const mat = g.material as THREE.LineBasicMaterial
+      mat.transparent = true
+      mat.opacity = o
+      g.visible = o > 0.01
+    }
+    set(dark.current, 1 - w)
+    set(light.current, w * lit.current)
+  })
+  return (
+    <>
+      <gridHelper ref={dark} args={[12, 48, '#2a2e33', '#16191c']} position={[0, -0.001, 0]} />
+      <gridHelper ref={light} args={[12, 48, '#b9bec4', '#dcdfe3']} position={[0, -0.001, 0]} />
+    </>
+  )
 }
 
-function Floor() {
-  return (
-    <gridHelper args={[12, 48, '#2a2e33', '#16191c']} position={[0, -0.001, 0]} />
-  )
+/* the paint chapter turns the whole page white, and it stays white to the end */
+function Tone() {
+  const { scene } = useThree()
+  useFrame(() => {
+    const w = num(sample(timeline.u), (k) => k.white ?? 0)
+    if (scene.background instanceof THREE.Color) scene.background.copy(DARK).lerp(WHITE, w)
+    if (scene.fog) scene.fog.color.copy(DARK).lerp(WHITE, w)
+  })
+  return null
 }
 
 export default function WakeScene({ exploring }: { exploring: boolean }) {
@@ -403,14 +499,16 @@ export default function WakeScene({ exploring }: { exploring: boolean }) {
       <ambientLight intensity={0.25} />
       <directionalLight position={[2, 4, 3]} intensity={1.1} />
       <Rig />
+      <Tone />
       <Floor />
       <Suspense fallback={<Html center className="wing-loading wk-loading">Loading the wing…</Html>}>
         <Wing />
         <ConceptWing colors={COLORS} />
         <Flow tire={TIRE} />
         <Tires />
+        <SprayCans />
         <Suspense fallback={null}>
-          <PhotoRing hiRes={exploring} />
+          <PhotoRing />
         </Suspense>
       </Suspense>
       <OrbitControls
