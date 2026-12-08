@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { useFrame } from '@react-three/fiber'
 import { dip, foilRing, rainbow, RING } from './ConceptWing'
 import { SECONDARY, SPAN, TERTIARY, type P2 } from './profiles'
-import { airfoilAt, explore, num, poseAt, sample, timeline } from './timeline'
+import { airfoilAt, explore, num, poseAt, sample, timeline, view } from './timeline'
 import { poseFlap, poseMain, type Pose } from './setups'
 
 /*
@@ -178,7 +178,7 @@ export default function Flow({ tire }: { tire: { x: number; y: number; z: number
 
   useFrame((_, dt) => {
     const s = sample(timeline.u)
-    const on = explore.on ? 0 : num(s, (k) => k.flow.on)
+    const on = explore.on || !view.streamlines ? 0 : num(s, (k) => k.flow.on)
     opacity.current = THREE.MathUtils.damp(opacity.current, on, 4, dt)
     material.uniforms.uOpacity.value = opacity.current
     material.uniforms.uTime.value += dt

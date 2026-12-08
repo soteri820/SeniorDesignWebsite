@@ -52,6 +52,19 @@
   display: inline-grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%;
   background: var(--lavender); color: var(--void); font-size: 1.35rem; line-height: 1; padding-top: 0.1rem;
 }
+.wk-hud__switch {
+  margin-left: auto;
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer;
+  padding: 0.35rem 0.8rem; color: var(--grey); background: transparent;
+  border: 1px solid var(--line); border-radius: 999px;
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
+}
+.wk-hud__switch:hover { color: var(--smoke); background: rgba(255, 255, 255, 0.06); }
+.wk-hud__switch[aria-pressed='true'] { color: var(--smoke); border-color: var(--cobalt); }
+.wk-hud__switch-dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--line); transition: background 0.2s, box-shadow 0.2s; }
+.wk-hud__switch[aria-pressed='true'] .wk-hud__switch-dot { background: var(--green); box-shadow: 0 0 0.5rem var(--green); }
+.wk-hud__switch + .wk-hud__chapter { margin-left: 0; }
 .wk-hud__chapter { margin-left: auto; color: var(--grey); font-variant-numeric: tabular-nums; }
 .wk-hud__chapter em { font-style: normal; color: var(--smoke); }
 .wk-hud__bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--line); }

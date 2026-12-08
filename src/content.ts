@@ -101,7 +101,7 @@ export const evolution: Stage[] = [
     title: 'Endplates',
     finding:
       'Endplates were studied as vortex generators. They cut downwash and keep the tip vortices narrow, so the vortices stay off the wheels.',
-    decision: 'Endplates added to both tips. The final build uses 5 mm plates.',
+    decision: 'Endplates added to both tips. They were designed around a 0.200 in (5 mm) honeycomb panel, but the built wing uses 1/8 in (3.2 mm) acrylic instead.',
     verdict: 'carried',
     figures: [
       { src: cfd('b8_3d_endplate-tip-vortex-velocity'), caption: 'Velocity around the tip vortex curling off the endplate, 0 to 26.5 m/s.', kind: 'cfd' },
@@ -118,8 +118,8 @@ export const evolution: Stage[] = [
     when: 'Apr 24',
     title: 'Two elements meet the tire',
     finding:
-      'Setup 11 fixed the element spacing and put a Hoosier 16×7.5 tire in the domain. The low-velocity wake still hit the tire.',
-    decision: 'Two elements are not enough to clear the tire. A third element is needed.',
+      'The two-element wing went into a domain with a Hoosier 16×7.5 tire. The low-velocity wake still hit the tire.',
+    decision: 'Two elements are not enough to clear the tire. Setup 11 is Setup 9 with a third element added: an S1223 with a 100 mm chord at −30°.',
     verdict: 'revised',
     dims: {
       title: 'Setup 11 layout, kept for the final wing',
@@ -147,7 +147,7 @@ export const evolution: Stage[] = [
     when: 'Apr 29',
     title: 'The third element',
     finding:
-      'Setup 12 adds an S1223 at 45° with a 100 mm chord. The wake now lifts up and over the tire. Scaled to the track width, the wing spans 1372 mm.',
+      'Setup 12 steepens the third element, the 100 mm S1223, from 30° to 45°. The wake now lifts up and over the tire. Scaled to the track width, the wing spans 1372 mm.',
     decision: 'Final aerodynamic layout: three elements, 215 N of downforce (conservative).',
     verdict: 'final',
     figures: [
@@ -158,26 +158,8 @@ export const evolution: Stage[] = [
     ],
   },
   {
-    id: 'car',
-    n: '07',
-    when: 'Apr 28 – May 5',
-    title: 'Nose cone and full car',
-    finding:
-      'A gooseneck nose cone was studied in 2D, then combined with the wing and a simplified club monocoque (holes and cockpit closed) for a full-car run. The necked nose sends fast, low-pressure air under the car.',
-    decision: 'The nose and wing work together. The low-pressure zone underneath adds downforce and could feed bottom-fed cooling.',
-    verdict: 'carried',
-    figures: [
-      { src: cfd('g1_3d_full-car-assembly-velocity-pathlines'), caption: 'Full-car pathlines over the wing, nose cone and monocoque, 0 to 40.8 m/s.', kind: 'cfd' },
-      { src: cfd('g2_side-streamlines-full-car-nosecone-and-wing'), caption: 'Side streamlines: the flow stays attached over the nose.', kind: 'cfd' },
-      { src: cfd('f6_2d_nosecone-velocity-magnitude'), caption: '2D nose cone, velocity magnitude, 0 to 19.4 m/s.', kind: 'cfd' },
-      { src: cfd('f3_2d_nosecone-static-pressure'), caption: '2D nose cone, static pressure. Suction under the curved lower surface.', kind: 'cfd' },
-      { src: cfd('f5_2d_nosecone-velocity-z'), caption: '2D nose cone, vertical velocity: downwash and upwash.', kind: 'cfd' },
-      { src: cfd('f4_2d_nosecone-total-pressure'), caption: '2D nose cone, total pressure, with the low-pressure wake behind.', kind: 'cfd' },
-    ],
-  },
-  {
     id: 'fea',
-    n: '08',
+    n: '07',
     when: 'May 18',
     title: 'Structure check',
     finding:
@@ -188,7 +170,7 @@ export const evolution: Stage[] = [
   },
   {
     id: 'solid',
-    n: '09',
+    n: '08',
     when: 'Jun – Oct 6',
     title: 'Design freeze and materials',
     finding:
@@ -202,7 +184,7 @@ export const evolution: Stage[] = [
   },
   {
     id: 'dfm',
-    n: '10',
+    n: '09',
     when: 'Oct 20 – 25',
     title: 'Designed for the printer',
     finding:
@@ -218,11 +200,11 @@ export const evolution: Stage[] = [
   },
   {
     id: 'rev',
-    n: '11',
+    n: '10',
     when: 'Oct 31 – Nov 6',
     title: 'Lighter, then reprinted',
     finding:
-      'Oct 31: tolerances were adjusted and the parts shelled to cut weight. The center lost one rib, which also meant fewer parts to assemble. Nov 4: the first secondary and tertiary elements were printed, but they were too dense once reinforcement was added. They were re-shelled and reprinted. The tertiary elements started out 3D printed but were later replaced with wood.',
+      'Oct 31: tolerances were adjusted and the parts shelled to cut weight. The center lost one rib, which also meant fewer parts to assemble. Nov 4: the first secondary and tertiary elements were printed, but they were too dense once reinforcement was added. They were re-shelled and reprinted. The tertiary is printed the same way as the other two elements.',
     decision: 'Nov 6: tolerances were opened up for the aluminum rods and the assembly file was reorganized.',
     verdict: 'revised',
     figures: [
@@ -234,7 +216,7 @@ export const evolution: Stage[] = [
   },
   {
     id: 'final',
-    n: '12',
+    n: '11',
     when: 'Nov 10 – 17',
     title: 'Final CAD and cut files',
     finding:
@@ -264,7 +246,7 @@ export const buildSteps: BuildStep[] = [
     n: 'B1',
     when: 'Oct 22 – Nov 4',
     title: 'Print the element sections',
-    body: 'Test prints began on Oct 22 on a Bambu Lab H2D Pro. Even cut into three sections, each element was too long to print square on the bed, so every section was laid across the bed’s diagonal. Long, thin shells failed often before the settings were right. The first secondaries and tertiary (Nov 4) came out too dense, so they were re-shelled and reprinted. The printed tertiaries were later replaced with wood.',
+    body: 'Test prints began on Oct 22 on a Bambu Lab H2D Pro. Even cut into three sections, each element was too long to print square on the bed, so every section was laid across the bed’s diagonal. Long, thin shells failed often before the settings were right. The first secondaries and tertiaries (Nov 4) came out too dense, so they were re-shelled and reprinted. The tertiary is printed the same way as the other two elements.',
     photos: [
       { src: build('img_3340'), caption: 'A section mid-print.' },
       { src: build('img_1121'), caption: 'Printed element sections.' },

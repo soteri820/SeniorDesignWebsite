@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import WakeScene from './WakeScene'
-import { AIRFOIL_KEY, explore, keys, SETUP_KEY, studies, thumb, tickStudies, timeline, type Study } from './timeline'
+import { AIRFOIL_KEY, explore, keys, SETUP_KEY, studies, thumb, tickStudies, timeline, view, type Study } from './timeline'
 import StudyReadout, { SweepCheck, useFrameLoop } from './SweepReadout'
 import FieldLegend from './FieldLegend'
 import Lightbox, { type Shot } from './Lightbox'
@@ -19,7 +19,11 @@ function hasWebGL() {
 
 const money = (n: number) => `$${n.toFixed(2)}`
 const BOM_TOTAL = bom.reduce((t, b) => t + b.qty * b.unit, 0)
-const BUDGET_KEY = 14 + buildSteps.length
+// section indices: intro, the design stages, the parts burst, the build steps, budget, finale
+const STAGES = evolution.length
+const BURST_KEY = STAGES + 1
+const BUILD_KEY = STAGES + 2
+const BUDGET_KEY = BUILD_KEY + buildSteps.length
 
 const verdictWord = { carried: 'Carried forward', revised: 'Redesign', final: 'Locked' } as const
 
@@ -46,6 +50,11 @@ export default function Wake() {
     setLayers({ model: explore.model, photos: explore.photos, glass: explore.glass })
   }, [])
   const gl = useMemo(hasWebGL, [])
+  const [streamlines, setStreamlines] = useState(view.streamlines)
+  const toggleStreamlines = () => {
+    view.streamlines = !view.streamlines
+    setStreamlines(view.streamlines)
+  }
 
   const enterExplore = useCallback(() => {
     // start from whatever the story is showing: exploded during the build, closed in the finale
@@ -193,21 +202,21 @@ export default function Wake() {
     if (el) secs.current[i] = el
   }
 
-  const stageIdx = k >= 1 && k <= 12 ? k - 1 : -1
-  const buildIdx = k >= 14 && k < 14 + buildSteps.length ? k - 14 : -1
+  const stageIdx = k >= 1 && k <= STAGES ? k - 1 : -1
+  const buildIdx = k >= BUILD_KEY && k < BUDGET_KEY ? k - BUILD_KEY : -1
   const chapter = exploring
     ? 'Explore'
     : k === 0
       ? 'Intro'
       : stageIdx >= 0
         ? 'Design'
-        : k >= 13 && k < BUDGET_KEY
+        : k >= BURST_KEY && k < BUDGET_KEY
           ? 'Build'
           : k === BUDGET_KEY
             ? 'Budget'
             : 'Finish'
-  const inBuild = k >= 13 && k < 14 + buildSteps.length
-  const canExplore = gl && k >= 13
+  const inBuild = k >= BURST_KEY && k < BUDGET_KEY
+  const canExplore = gl && k >= BURST_KEY
 
   return (
     <div className={`wk ${gl ? '' : 'wk--flat'} ${exploring ? 'wk--explore' : ''}`}>
@@ -224,9 +233,21 @@ export default function Wake() {
         <a href="#top" className="wk-hud__mark">
           <b>{project.team.replace(/\D/g, '')}</b> Front Wing
         </a>
+        {gl && (
+          <button
+            type="button"
+            className="wk-hud__switch"
+            aria-pressed={streamlines}
+            title="Show or hide the illustrative flow streamlines"
+            onClick={toggleStreamlines}
+          >
+            <span aria-hidden="true" className="wk-hud__switch-dot" />
+            Streamlines {streamlines ? 'on' : 'off'}
+          </button>
+        )}
         <span className="wk-hud__chapter">
           {chapter}
-          {!exploring && stageIdx >= 0 && <em> · {String(stageIdx + 1).padStart(2, '0')} of 12</em>}
+          {!exploring && stageIdx >= 0 && <em> · {String(stageIdx + 1).padStart(2, '0')} of {STAGES}</em>}
           {!exploring && buildIdx >= 0 && <em> · {buildIdx + 1} of {buildSteps.length}</em>}
         </span>
         <div className="wk-hud__bar" aria-hidden="true">
@@ -376,13 +397,13 @@ export default function Wake() {
           </section>
         ))}
 
-        <section ref={reg(13)} className="wk-sec wk-burst">
+        <section ref={reg(BURST_KEY)} className="wk-sec wk-burst">
           <h2>{partCount} parts</h2>
           <p>18 printed element sections, 5 M-center pieces, 16 waterjet aluminum ribs, 4 walls and 18 dowels. Here is how they were made.</p>
         </section>
 
         {buildSteps.map((b, i) => (
-          <section key={b.id} ref={reg(14 + i)} className="wk-sec wk-build">
+          <section key={b.id} ref={reg(BUILD_KEY + i)} className="wk-sec wk-build">
             <article className="wk-card wk-card--build">
               <h2>{b.title}</h2>
               <p className="wk-card__meta">

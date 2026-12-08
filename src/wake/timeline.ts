@@ -8,8 +8,8 @@ import { mixPose, poseFor, SETUPS, type Pose } from './setups'
  * reader scrolls; `u` is the continuous section index.
  *
  * Each design stage shows the geometry as it was at that point. Until the wing
- * was designed for the printer (stage 10) it is drawn as simple extrusions of
- * the 2D profiles, one body per element (`concept`). From stage 10 on it is the
+ * was designed for the printer (stage 09) it is drawn as simple extrusions of
+ * the 2D profiles, one body per element (`concept`). From stage 09 on it is the
  * real SolidWorks parts (`show`), printed in three sections per element.
  */
 
@@ -77,23 +77,21 @@ export const keys: Key[] = [
   stage({ cam: [1.5, 0.5, 1.05], look: [0.65, 0.15, 0], concept: c({ pri: 1, m: 1, plate: 1 }), cfd: 1, flow: flow(0.08, 1, 1) }),
   // 5 two elements meet the tire: from behind, wake striking it
   stage({ cam: [1.55, 1.65, 2.15], look: [0.3, 0.05, -0.4], concept: c({ pri: 1, sec: 1, m: 1, plate: 1 }), tire: 1, hit: 1, cfd: 1, flow: flow(0.1, 1, 1), fit: 1 }),
-  // 6 third element: wake lifts over
-  stage({ cam: [2.3, 1.15, 1.45], look: [0.3, 0.12, -0.45], concept: c({ pri: 1, sec: 1, ter: 1, m: 1, plate: 1 }), tire: 1, hit: 1, cfd: 1, flow: flow(0.3, 1, 1), fit: 1 }),
-  // 7 full car: pull back high
-  stage({ cam: [2.6, 1.8, 2.6], look: [0, 0.1, -0.3], concept: c({ pri: 1, sec: 1, ter: 1, m: 1, plate: 1 }), tire: 1, hit: 1, cfd: 1, flow: flow(0.3, 1, 1), fit: 1 }),
-  // 8 structure check: stress colours, with the divider plates from the FEA model
+  // 6 third element: nearly side-on, low, so the wake is seen lifting up and over the tire
+  stage({ cam: [2.6, 0.55, 0.35], look: [0.45, 0.18, -0.5], concept: c({ pri: 1, sec: 1, ter: 1, m: 1, plate: 1 }), tire: 1, hit: 1, cfd: 1, flow: flow(0.3, 1, 1), fit: 1 }),
+  // 7 structure check: stress colours, with the divider plates from the FEA model
   stage({ cam: [1.1, 1.75, 1.6], look: [0, 0.1, 0], concept: c({ pri: 1, sec: 1, ter: 1, m: 1, plate: 1, div: 1 }), fea: 1, fit: 1 }),
-  // 9 design freeze: still one solid body per element
+  // 8 design freeze: still one solid body per element
   stage({ cam: [1.45, 0.95, 1.95], look: [0, 0.14, 0], concept: c({ pri: 1, sec: 1, ter: 1, m: 1, plate: 1, div: 1 }), fit: 1 }),
-  // 10 designed for the printer: the real parts arrive, each element in three printed sections
+  // 9 designed for the printer: the real parts arrive, each element in three printed sections
   stage({ cam: [1.25, 0.85, 1.95], look: [0, 0.2, 0], show: ALL, explode: 0.45 }),
-  // 11 lighter, then reprinted
+  // 10 lighter, then reprinted
   stage({ cam: [-1.45, 0.95, 1.7], look: [0, 0.2, 0], show: ALL, explode: 0.6 }),
-  // 12 final CAD: the fiberglass layup flies on and wraps the elements
+  // 11 final CAD: the fiberglass layup flies on and wraps the elements
   stage({ cam: [1.5, 0.75, 2.15], look: [0, 0.14, 0], show: ALL, wrap: 1 }),
-  // 13 build intro: burst
+  // 12 build intro: burst
   stage({ cam: [0, 1.15, 4.2], look: [0, 0.28, 0], show: ALL, explode: 1, ring: 0 }),
-  // 14.. build steps: photo ring turns to each step
+  // 13.. build steps: photo ring turns to each step
   ...buildSteps.map((_, i): Key => stage({ cam: [0, 1.0, 4.1], look: [0, 0.3, 0], show: ALL, explode: 1, ring: i })),
   // budget: the assembled, wrapped wing, low and close
   stage({ cam: [1.35, 0.42, 1.9], look: [0, 0.16, 0], show: ALL, wrap: 1 }),
@@ -186,3 +184,6 @@ export const explore = {
   // a camera move requested by double-clicking something (consumed by the rig)
   fly: null as null | { pos: V3; look: V3 },
 }
+
+// reader preferences that hold for the whole story (the streamlines switch in the header)
+export const view = { streamlines: true }
