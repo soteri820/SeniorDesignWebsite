@@ -56,6 +56,40 @@ function mirrorX(src: THREE.BufferGeometry) {
   return g
 }
 
+/**
+ * The CAD rods run a few millimetres past the endplates. Cut each one flush with the
+ * outer face of the plate it passes through. The plates are bent, so the face is found
+ * per rod: the outermost plate vertex around that rod's hole.
+ */
+function trimRodsToEndplates(raw: { name: string; category: Category; geometry: THREE.BufferGeometry }[]) {
+  const plates = raw.filter((r) => r.category === 'wall').map((r) => r.geometry.getAttribute('position'))
+  for (const r of raw) {
+    if (r.category !== 'dowel') continue
+    const pos = r.geometry.getAttribute('position')
+    r.geometry.computeBoundingBox()
+    const bb = r.geometry.boundingBox!
+    const c = bb.getCenter(new THREE.Vector3())
+    // only rods that run along the span (the long through-rods)
+    if (bb.max.x - bb.min.x < 3 * (bb.max.z - bb.min.z)) continue
+    const radius = Math.max(bb.max.y - bb.min.y, bb.max.z - bb.min.z) / 2 + 0.003
+    for (const side of [-1, 1]) {
+      const end = side > 0 ? bb.max.x : bb.min.x
+      let face = -Infinity // outermost |x| of plate vertices around the hole near this end
+      for (const p of plates)
+        for (let i = 0; i < p.count; i++) {
+          const x = p.getX(i)
+          if (Math.sign(x) !== side || Math.abs(Math.abs(x) - Math.abs(end)) > 0.03) continue
+          if (Math.hypot(p.getY(i) - c.y, p.getZ(i) - c.z) > radius) continue
+          face = Math.max(face, Math.abs(x))
+        }
+      if (face === -Infinity || face >= Math.abs(end)) continue
+      for (let i = 0; i < pos.count; i++) if (side * pos.getX(i) > face) pos.setX(i, side * face)
+    }
+    pos.needsUpdate = true
+    r.geometry.computeBoundingBox()
+  }
+}
+
 const ROW_DELAY: Record<Row, number> = { dowel: 0, wall: 0.12, center: 0.22, tertiary: 0.28, secondary: 0.34, primary: 0.4 }
 
 function rowOf(name: string, category: Category): Row {
@@ -91,6 +125,7 @@ export function useWingParts(): Part[] {
     mid.y = box.min.y
     WING_MID.copy(mid)
     raw.forEach((r) => r.geometry.translate(-mid.x, -mid.y, -mid.z))
+    trimRodsToEndplates(raw)
     // The export only has the outer-section ribs on one side (x < 0). The wing is
     // symmetric and was built with ribs on both sides, so mirror the missing ones.
     const ribs = raw.filter((r) => r.category === 'rib' && !/^Mirror/.test(r.name))

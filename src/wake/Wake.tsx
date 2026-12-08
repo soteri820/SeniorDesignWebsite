@@ -285,7 +285,7 @@ export default function Wake() {
   const canExplore = gl && k >= BURST_KEY
 
   return (
-    <div className={`wk ${gl ? '' : 'wk--flat'} ${exploring ? 'wk--explore' : ''} ${k === PAINT_KEY ? 'wk--paint' : ''}`}>
+    <div className={`wk ${gl ? '' : 'wk--flat'} ${exploring ? 'wk--explore' : ''} ${k === PAINT_KEY ? 'wk--paint' : ''} ${k === BUDGET_KEY + 1 ? 'wk--finale' : ''}`}>
       {gl && (
         <div className="wk-canvas" aria-hidden={!exploring} role="img" aria-label={`3D model of the front wing, ${partCount} parts`}>
           <WakeScene exploring={exploring} />
@@ -300,6 +300,7 @@ export default function Wake() {
         <a href="#top" className="wk-hud__mark">
           <b>{project.team.replace(/\D/g, '')}</b> Front Wing
         </a>
+        <span className="wk-hud__team">{project.members.join(' · ')}</span>
         {gl && (
           <button
             type="button"
@@ -568,9 +569,8 @@ export default function Wake() {
                 <thead>
                   <tr>
                     <th scope="col">Material</th>
-                    <th scope="col">Supplier</th>
+                    <th scope="col" className="wk-bom__from">Supplier</th>
                     <th scope="col" className="num">Qty</th>
-                    <th scope="col" className="num">Unit</th>
                     <th scope="col" className="num">Cost</th>
                   </tr>
                 </thead>
@@ -578,16 +578,17 @@ export default function Wake() {
                   {bom.map((b) => (
                     <tr key={b.item}>
                       <th scope="row">{b.item}</th>
-                      <td>{b.supplier}</td>
+                      <td className="wk-bom__from">{b.supplier}</td>
                       <td className="num">{b.qty}</td>
-                      <td className="num">{money(b.unit)}</td>
-                      <td className="num">{money(b.qty * b.unit)}</td>
+                      <td className="num" title={`${b.qty} × ${money(b.unit)}`}>{money(b.qty * b.unit)}</td>
                     </tr>
                   ))}
                 </tbody>
                 <tfoot>
                   <tr>
-                    <th scope="row" colSpan={4}>Total</th>
+                    <th scope="row">Total</th>
+                    <td className="wk-bom__from" />
+                    <td />
                     <td className="num">{money(BOM_TOTAL)}</td>
                   </tr>
                 </tfoot>
@@ -597,11 +598,18 @@ export default function Wake() {
         </section>
 
         <section ref={reg(BUDGET_KEY + 1)} className="wk-sec wk-finale">
-          <h2>Front Wing</h2>
-          <p className="wk-finale__by">
-            {project.year} {project.team} Senior Design · {project.club}
-          </p>
-          <p className="wk-finale__note">Every CFD image is the team’s own Ansys Fluent output.</p>
+          <div className="wk-finale__foot">
+            <div className="wk-finale__text">
+              <h2>Front Wing</h2>
+              <p className="wk-finale__by">
+                {project.year} {project.team} Senior Design · {project.club}
+              </p>
+              <p className="wk-finale__note">Every CFD image is the team’s own Ansys Fluent output.</p>
+            </div>
+            <a className="wk-finale__qr" href={project.url} title={`Scan to open ${project.url.replace(/^https?:\/\//, '')}`}>
+              <img src="/qr-site.svg" alt={`QR code for ${project.url}`} width={33} height={33} />
+            </a>
+          </div>
         </section>
       </main>
       {shown && (
