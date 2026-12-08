@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [react()],
   build: {
     rollupOptions: {
-      input: { main: resolve(__dirname, 'index.html'), compare: resolve(__dirname, 'compare.html') },
+      input: { main: resolve(import.meta.dirname, 'index.html'), compare: resolve(import.meta.dirname, 'compare.html') },
     },
   },
 })

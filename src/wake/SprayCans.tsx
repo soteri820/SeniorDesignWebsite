@@ -17,9 +17,12 @@ const R = 0.033 * S
 const BODY = 0.19 * S
 const DOME = 0.032 * S
 const CENTRE = new THREE.Vector3(0, 0.14, 0) // middle of the wing
-// the path round the wing: wider than the span, shallower front to back
-const RX = 1.02
-const RZ = 0.62
+// the path round the wing: a squarish loop (superellipse) that hugs the span and the chord,
+// clearing the endplate corners (x 0.77, z ±0.32) by about a can's width
+const RX = 0.95
+const RZ = 0.52
+// the nozzles ride at the wing's middle height
+const NOZZLE_Y = 0.2
 const TURNS = 1.15
 
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x))
@@ -157,7 +160,7 @@ function Can({ index }: { index: number }) {
   const inner = useRef<THREE.Group>(null)
   const tip = useRef<THREE.Object3D>(null)
   const { camera, size } = useThree()
-  const v = useMemo(() => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), dir: new THREE.Vector3() }), [])
+  const v = useMemo(() => ({ a: new THREE.Vector3(), c: new THREE.Vector3() }), [])
   const last = useRef(0)
 
   useFrame((state) => {
@@ -173,8 +176,11 @@ function Can({ index }: { index: number }) {
     if (!shown) return
     const ang = (index === 0 ? -Math.PI / 2 : Math.PI / 2) + sw * TURNS * Math.PI * 2 + 0.35
     const far = 1 + (1 - inAmt) * 2.6
-    const bob = Math.sin(sw * Math.PI * 5 + index * 2) * 0.05
-    g.position.set(CENTRE.x + Math.sin(ang) * RX * far, CENTRE.y - BODY * 0.55 + 0.1 + bob, CENTRE.z + Math.cos(ang) * RZ * far)
+    const bob = Math.sin(sw * Math.PI * 5 + index * 2) * 0.025
+    // superellipse: x ∝ sign(sin)·√|sin|, so the loop runs close along the sides instead of bulging at the corners
+    const se = (x: number) => Math.sign(x) * Math.sqrt(Math.abs(x))
+    const top = BODY + DOME * 1.3 + 0.013 * S
+    g.position.set(CENTRE.x + se(Math.sin(ang)) * RX * far, NOZZLE_Y - top + bob, CENTRE.z + se(Math.cos(ang)) * RZ * far)
     // face the wing (local +z, the nozzle) and lean in toward it
     v.a.set(CENTRE.x, g.position.y, CENTRE.z)
     g.lookAt(v.a)
@@ -187,24 +193,16 @@ function Can({ index }: { index: number }) {
 
     // publish the nozzle on screen: its position, and the way the spray leaves it
     tip.current.getWorldPosition(v.a)
-    v.dir.set(0, 0, 1).transformDirection(tip.current.matrixWorld)
-    v.b.copy(v.a).addScaledVector(v.dir, 0.15)
     v.c.copy(CENTRE)
     v.a.project(camera)
-    v.b.project(camera)
     v.c.project(camera)
     const sx = (x: number) => ((x + 1) / 2) * size.width
     const sy = (y: number) => ((1 - y) / 2) * size.height
     n.x = sx(v.a.x)
     n.y = sy(v.a.y)
-    let dx = sx(v.b.x) - n.x
-    let dy = sy(v.b.y) - n.y
-    const len = Math.hypot(dx, dy)
-    // spraying straight into or out of the screen: aim at the wing's middle instead
-    if (len < 6) {
-      dx = sx(v.c.x) - n.x
-      dy = sy(v.c.y) - n.y
-    }
+    // the spray always heads for the middle of the wing on screen
+    const dx = sx(v.c.x) - n.x
+    const dy = sy(v.c.y) - n.y
     const l2 = Math.hypot(dx, dy) || 1
     n.dx = dx / l2
     n.dy = dy / l2

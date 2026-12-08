@@ -97,10 +97,10 @@ export const keys: Key[] = [
   stage({ cam: [0, 1.15, 4.2], look: [0, 0.28, 0], show: ALL, explode: 1, ring: 0 }),
   // 14.. build steps: photo ring turns to each step
   ...buildSteps.map((_, i): Key => stage({ cam: [0, 1.0, 4.1], look: [0, 0.3, 0], show: ALL, explode: 1, ring: i })),
-  // paint: the wheel flies out, the page turns white and the wing reassembles, centred; the
+  // paint: the wheel flies out, the page turns white and the wing reassembles beside the pinned text; the
   // spray cans swirl round it with the scroll (SprayCans, PaintFx) and leave it gloss black.
   // The page stays white from here to the end.
-  stage({ cam: [0, 0.62, 2.7], look: [0, 0.12, 0], show: ALL, wrap: 1, white: 1, centre: 1, fit: 1 }),
+  stage({ cam: [0, 0.62, 2.7], look: [0, 0.12, 0], show: ALL, wrap: 1, white: 1, fit: 1 }),
   // budget: the assembled, wrapped wing, low and close
   stage({ cam: [1.35, 0.42, 1.9], look: [0, 0.16, 0], show: ALL, wrap: 1, white: 1 }),
   // last: reassembled, finale

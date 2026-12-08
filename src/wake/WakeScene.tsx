@@ -386,7 +386,7 @@ function PhotoRing() {
     // while exploring, the wheel holds still so it can be inspected
     if (!explore.on) rot.current = THREE.MathUtils.damp(rot.current, target, wheel.dragging ? 14 : 6, dt)
     // into the paint chapter the wheel doesn't shrink away: it flies outward, past the edges of the frame
-    const out = explore.on ? 0 : num(s, (k) => k.centre ?? 0)
+    const out = explore.on ? 0 : num(s, (k) => k.white ?? 0)
     if (g.current) {
       g.current.rotation.y = rot.current + out * 0.9 + (explore.on ? 0 : Math.sin(state.clock.elapsedTime * 0.3) * 0.02)
       g.current.visible = vis > 0.01

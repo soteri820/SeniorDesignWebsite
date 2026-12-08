@@ -90,18 +90,19 @@ export default function PaintFx() {
         const s = Math.sin(spread)
         const dx = n.dx * c - n.dy * s
         const dy = n.dx * s + n.dy * c
-        // mist settles short of the middle, so the cloud trails along each can's path round the wing
-        const speed = n.reach * (dot ? 1.1 + Math.random() * 0.9 : 0.5 + Math.random() * 0.6)
+        // with the drag below a puff travels about speed / 2.6: the mist carries to the middle of
+        // the wing and spreads round it, the droplets fly a little past
+        const speed = n.reach * (dot ? 2.6 + Math.random() * 0.9 : 2.0 + Math.random() * 1.0)
         puffs.push({
           x: n.x,
           y: n.y,
           vx: dx * speed,
           vy: dy * speed,
           r: dot ? 0.8 + Math.random() * 1.6 : 5 + Math.random() * 7,
-          grow: dot ? 0 : Math.min(w, h) * (0.07 + Math.random() * 0.08),
+          grow: dot ? 0 : Math.min(w, h) * (0.16 + Math.random() * 0.14),
           age: 0,
-          life: dot ? 0.8 + Math.random() * 0.7 : 1.8 + Math.random() * 1.3,
-          a: dot ? 0.9 : 0.12 + Math.random() * 0.1,
+          life: dot ? 0.8 + Math.random() * 0.7 : 2.4 + Math.random() * 1.4,
+          a: dot ? 0.9 : 0.2 + Math.random() * 0.12,
           dot,
           grey: !dot && Math.random() < 0.3,
         })
@@ -124,7 +125,7 @@ export default function PaintFx() {
         paint.coat = smooth(COAT.from, COAT.to, paint.swirl)
       }
 
-      // spray: a steady hiss while the cans are round the wing, heavier while the reader scrolls them on
+      // spray: mostly while the reader scrolls the cans on, so a paused cloud thins and shows the wing
       const speed = dt > 0 ? Math.abs(paint.swirl - lastSwirl) / dt : 0
       lastSwirl = paint.swirl
       if (!reduce.matches) {
@@ -133,7 +134,7 @@ export default function PaintFx() {
             owed[i] = 0
             return
           }
-          owed[i] += (28 + Math.min(220, speed * 900)) * dt
+          owed[i] += (10 + Math.min(300, speed * 1400)) * dt
           const count = Math.floor(owed[i])
           owed[i] -= count
           emit(i, count)
@@ -150,7 +151,8 @@ export default function PaintFx() {
         p.age += dt
         if (p.age >= p.life) continue
         p.vx *= drag
-        p.vy = p.vy * drag + (p.dot ? h * 0.25 * dt : -h * 0.006 * dt)
+        // the mist hangs where it lands; the droplets fall
+        p.vy = p.vy * drag + (p.dot ? h * 0.25 * dt : 0)
         p.x += p.vx * dt
         p.y += p.vy * dt
         const k = p.age / p.life
@@ -170,7 +172,7 @@ export default function PaintFx() {
       }
       g.globalAlpha = 1
       // keep the cloud bounded on very fast scrolls
-      puffs = next.length > 1400 ? next.slice(next.length - 1400) : next
+      puffs = next.length > 1800 ? next.slice(next.length - 1800) : next
     }
     raf = requestAnimationFrame(frame)
     return () => {

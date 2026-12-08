@@ -262,13 +262,27 @@
   --rule: color-mix(in srgb, #d6d9dd var(--w), var(--line));
   color: var(--ink);
 }
-/* paint: the cans swirl round the wing as the reader scrolls (SprayCans, PaintFx). The title sits
-   above the held view and the card below it, so neither covers the wing while it is painted. */
-.wk-paint {
-  min-height: 330svh; flex-direction: column; align-items: flex-start; justify-content: space-between;
-  padding-top: 9rem;
-}
+/* paint: the cans swirl round the wing as the reader scrolls (SprayCans, PaintFx) */
+.wk-paint { height: 330svh; }
 .wk-paint .wk-part { min-height: 0; }
+/* the section is a fixed run of scroll (its height); the text inside is pinned for all of it,
+   so only the cans and the paint move while the reader scrolls through */
+.wk-sec.wk-paint { display: block; padding-top: 0; padding-bottom: 0; }
+.wk-paint__pin {
+  position: sticky; top: 0; height: 100svh; width: min(30rem, 100%);
+  display: flex; flex-direction: column; justify-content: safe center; gap: 1rem;
+  padding: 4.5rem 0 1.25rem;
+}
+.wk-paint__pin .wk-part h2 { font-size: clamp(2.6rem, 5vw, 5rem); }
+.wk-paint__pin .wk-part p { margin-top: 0.5rem; font-size: 1rem; }
+.wk-paint__pin .wk-card { width: 100%; padding: 1.1rem 1.25rem 1.2rem; }
+.wk-paint__pin .wk-card > p { margin-bottom: 0.8rem; }
+/* compact photos so the pinned column fits a screen: one row each */
+.wk-paint__pin .wk-card__strip { grid-auto-columns: 4.25rem; }
+.wk-paint__pin .wk-card__sub { margin-top: 0.8rem; }
+.wk-paint__pin .wk-finished { grid-template-columns: repeat(5, 1fr); gap: 0.4rem; }
+.wk-paint__pin .wk-finished a:first-child { grid-column: auto; }
+.wk-paint__pin .wk-finished a:first-child img { aspect-ratio: 1; }
 .wk-paint .wk-part p { color: var(--ink-2); }
 .wk-card--paint, .wk-budget .wk-card { color: var(--ink); background: var(--paper); border-color: var(--rule); }
 .wk-card--paint { border-color: var(--ink); }
