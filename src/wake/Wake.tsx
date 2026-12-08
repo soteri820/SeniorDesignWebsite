@@ -5,8 +5,9 @@ import StudyReadout, { SweepCheck, useFrameLoop } from './SweepReadout'
 import FieldLegend from './FieldLegend'
 import Lightbox, { type Shot } from './Lightbox'
 import PaintFx from './PaintFx'
+import CadWipe from './CadWipe'
 import { useWheelDrag } from './wheelDrag'
-import { bom, buildSteps, evolution, paintFinished, paintStep, partCount, project, specs } from '../content'
+import { bom, buildSteps, evolution, improvements, paintFinished, paintStep, partCount, project, specs } from '../content'
 import './wake.css'
 
 
@@ -22,13 +23,33 @@ function hasWebGL() {
 const money = (n: number) => `$${n.toFixed(2)}`
 const BOM_TOTAL = bom.reduce((t, b) => t + b.qty * b.unit, 0)
 // section indices: intro; Analysis & Design (its title, then the stages);
-// Manufacturing (the parts burst, then the build steps on the photo wheel); Paint; budget; finale
+// Manufacturing (the parts burst, then the build steps on the photo wheel, then the improvements); Paint; budget; finale
 const STAGES = evolution.length
 const FIRST_STAGE = DESIGN_KEY + 1
 const BURST_KEY = FIRST_STAGE + STAGES
 const BUILD_KEY = BURST_KEY + 1
+const LESSONS_KEY = BUILD_KEY + buildSteps.length
 const BUDGET_KEY = PAINT_KEY + 1
-if (PAINT_KEY !== BUILD_KEY + buildSteps.length) console.warn('Wake: paint section and keyframe are out of step')
+if (PAINT_KEY !== LESSONS_KEY + 1) console.warn('Wake: paint section and keyframe are out of step')
+
+/** Height of the fixed header: content resting on screen stays clear of it. */
+const hudHeight = () => document.querySelector<HTMLElement>('.wk-hud')?.offsetHeight ?? 0
+const GAP = 16
+
+/**
+ * Scroll position that rests a stage on screen with its left column fully in view: centred in the
+ * space under the header, or, if it is taller than that, with its top just under the header.
+ */
+function restTop(sec: HTMLElement) {
+  const col = sec.querySelector<HTMLElement>('.wk-stage__col, .wk-card')
+  const vh = window.innerHeight
+  if (!col) return sec.offsetTop + sec.offsetHeight / 2 - vh / 2
+  const hud = hudHeight()
+  // where the column sits in the section before any sticking (it is centred in the section)
+  const natural = sec.offsetTop + (sec.offsetHeight - col.offsetHeight) / 2
+  const want = hud + Math.max(GAP, (vh - hud - col.offsetHeight) / 2)
+  return Math.max(0, natural - want)
+}
 
 const verdictWord = { carried: 'Carried forward', revised: 'Redesign', final: 'Locked' } as const
 
@@ -93,8 +114,20 @@ export default function Wake() {
     }
   }, [exploring, exitExplore, toggle])
   const secs = useRef<HTMLElement[]>([])
+  const holdRef = useRef<HTMLDivElement>(null)
   // during the build, grabbing and turning the photo wheel scrolls the story with it
   useWheelDrag(secs, gl && !exploring)
+
+  // the header's height, for the columns that stick just under it (wake.css: --wk-hud)
+  useEffect(() => {
+    const hud = document.querySelector<HTMLElement>('.wk-hud')
+    if (!hud) return
+    const set = () => document.documentElement.style.setProperty('--wk-hud', `${hud.offsetHeight}px`)
+    set()
+    const ro = new ResizeObserver(set)
+    ro.observe(hud)
+    return () => ro.disconnect()
+  }, [])
 
   useEffect(() => {
     let tops: number[] = []
@@ -102,6 +135,13 @@ export default function Wake() {
     const measure = () => {
       tops = secs.current.map((el) => el.offsetTop)
       hs = secs.current.map((el) => el.offsetHeight)
+      // the intro opens on the model alone: its first screen is an empty hold the text slides up
+      // through, and the model only starts to move once the text has fully arrived
+      const hold = holdRef.current?.offsetHeight ?? 0
+      if (hs.length) {
+        tops[0] += hold
+        hs[0] = Math.max(1, hs[0] - hold)
+      }
     }
     let last = -1
     const onScroll = () => {
@@ -145,12 +185,10 @@ export default function Wake() {
     let acc = 0
     let lastStep = 0
     let touchY = 0
-    const THRESHOLD = 50
+    // scroll travel per option: a couple of wheel notches, so each design gets a moment on screen
+    const THRESHOLD = 160
     const active = () => Object.values(studies).find((st) => Math.abs(timeline.u - st.key) < 0.3)
-    const centre = (st: Study) => {
-      const el = secs.current[st.key]
-      return el.offsetTop + el.offsetHeight / 2 - window.innerHeight / 2
-    }
+    const centre = (st: Study) => restTop(secs.current[st.key])
     /** Use a scroll input to step; returns false when the page should scroll as normal. */
     const step = (amount: number) => {
       const st = active()
@@ -164,7 +202,7 @@ export default function Wake() {
       if (Math.abs(window.scrollY - target) > 2) window.scrollTo({ top: target, behavior: 'smooth' })
       if (Math.sign(acc) !== dir) acc = 0
       acc += amount
-      if (Math.abs(acc) >= THRESHOLD && now - lastStep > 260) {
+      if (Math.abs(acc) >= THRESHOLD && now - lastStep > 380) {
         st.index = Math.min(st.n - 1, Math.max(0, st.index + dir))
         if (st.index === st.n - 1) st.lockedAt = now
         acc = 0
@@ -202,12 +240,35 @@ export default function Wake() {
     }
   }, [gl])
 
+  // clicking an option in a study's strip jumps straight to it, scrolling back to the study if need be
+  const pickTimer = useRef(0)
+  const pick = useCallback((name: keyof typeof studies, i: number) => {
+    const st = studies[name]
+    const sec = secs.current[st.key]
+    if (!sec) return
+    const choose = () => {
+      st.index = i
+      if (i === st.n - 1) st.lockedAt = performance.now()
+    }
+    choose()
+    const target = restTop(sec)
+    window.scrollTo({ top: target, behavior: 'smooth' })
+    // passing other sections on the way can reset the study; choose again once the page arrives
+    const until = performance.now() + 1500
+    cancelAnimationFrame(pickTimer.current)
+    const settle = () => {
+      choose()
+      if (Math.abs(window.scrollY - target) > 2 && performance.now() < until) pickTimer.current = requestAnimationFrame(settle)
+    }
+    pickTimer.current = requestAnimationFrame(settle)
+  }, [])
+
   const reg = (i: number) => (el: HTMLElement | null) => {
     if (el) secs.current[i] = el
   }
 
   const stageIdx = k >= FIRST_STAGE && k < BURST_KEY ? k - FIRST_STAGE : -1
-  const buildIdx = k >= BUILD_KEY && k < PAINT_KEY ? k - BUILD_KEY : -1
+  const buildIdx = k >= BUILD_KEY && k < LESSONS_KEY ? k - BUILD_KEY : -1
   const chapter = exploring
     ? 'Explore'
     : k === 0
@@ -317,6 +378,7 @@ export default function Wake() {
 
       <main aria-hidden={exploring}>
         <section id="top" ref={reg(0)} className="wk-sec wk-intro">
+          <div ref={holdRef} className="wk-intro__hold" aria-hidden="true" />
           <h1>{project.club}</h1>
           <p className="wk-intro__sub">{project.year} Mechanical Engineering Senior Design · {project.team}</p>
           <p className="wk-intro__lede">
@@ -339,7 +401,11 @@ export default function Wake() {
         </section>
 
         {evolution.map((s, i) => (
-          <section key={s.id} ref={reg(i + FIRST_STAGE)} className="wk-sec wk-stage">
+          <section
+            key={s.id}
+            ref={reg(i + FIRST_STAGE)}
+            className={`wk-sec wk-stage ${i + FIRST_STAGE === AIRFOIL_KEY || i + FIRST_STAGE === SETUP_KEY ? 'wk-stage--study' : ''}`}
+          >
             <div className="wk-stage__col">
               <article className={`wk-card wk-card--${s.verdict}`}>
                 <h2>{s.title}</h2>
@@ -362,8 +428,8 @@ export default function Wake() {
                     {s.dims.note && <p className="wk-dims__note">{s.dims.note}</p>}
                   </div>
                 )}
-                {i + FIRST_STAGE === AIRFOIL_KEY && <StudyReadout study="airfoil" />}
-                {i + FIRST_STAGE === SETUP_KEY && <StudyReadout study="setup" />}
+                {i + FIRST_STAGE === AIRFOIL_KEY && <StudyReadout study="airfoil" onPick={(i) => pick('airfoil', i)} />}
+                {i + FIRST_STAGE === SETUP_KEY && <StudyReadout study="setup" onPick={(i) => pick('setup', i)} />}
                 <p className="wk-card__call">
                   <b>{verdictWord[s.verdict]}</b>
                   {s.decision}
@@ -427,6 +493,20 @@ export default function Wake() {
           </section>
         ))}
 
+        <section ref={reg(LESSONS_KEY)} className="wk-sec wk-build wk-lessons">
+          <article className="wk-card wk-card--build">
+            <h2>Manufacturing Improvements</h2>
+            <p className="wk-card__meta">
+              <span className="wk-card__when">What we would change next time</span>
+            </p>
+            <ul className="wk-lessons__list">
+              {improvements.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ul>
+          </article>
+        </section>
+
         <section ref={reg(PAINT_KEY)} className="wk-sec wk-paint">
           {/* pinned: the text holds still for the section's fixed run of scroll while the cans swirl */}
           <div className="wk-paint__pin">
@@ -460,6 +540,7 @@ export default function Wake() {
         </section>
 
         <section ref={reg(BUDGET_KEY)} className="wk-sec wk-budget">
+          <CadWipe gl={gl} popOut={popOut} />
           <article className="wk-card wk-card--budget">
             <h2>What it cost</h2>
             <p className="wk-card__meta">

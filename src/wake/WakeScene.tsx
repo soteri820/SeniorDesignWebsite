@@ -9,6 +9,7 @@ import Flow from './Flow'
 import SprayCans from './SprayCans'
 import { frame } from './fit'
 import { LAYERS, layerWrap, makeSkin } from './layup'
+import { asBuilt, photoPose, photoProjection } from './asBuilt'
 import { explore, keys, num, paint, ringStep, sample, thumb, timeline, wheel, wheelAngle, WHEEL_FRONT, type V3 } from './timeline'
 
 // front tires, placed where the team's CFD domain put them
@@ -91,8 +92,13 @@ if (typeof window !== 'undefined') {
 const off = new THREE.Vector3()
 const sph = new THREE.Spherical()
 
+const photoPos = new THREE.Vector3()
+const photoQuat = new THREE.Quaternion()
+const photoProj = new THREE.Matrix4()
+
 function Rig() {
-  const { camera, size } = useThree()
+  const { camera, size, gl } = useThree()
+  const throughPhoto = useRef(false)
   const pos = useMemo(() => new THREE.Vector3(...keys[0].cam), [])
   const look = useMemo(() => new THREE.Vector3(...keys[0].look), [])
   const tp = useMemo(() => new THREE.Vector3(), [])
@@ -196,6 +202,30 @@ function Rig() {
     // (a little more in the paint chapter, whose pinned column is the tallest)
     else if (aspect < 1) cam.setViewOffset(size.width, size.height, 0, size.height * (PORTRAIT_LIFT + 0.13 * centred), size.width, size.height)
     else if (cam.view) cam.clearViewOffset()
+    // CAD vs. as built: as its photo comes to the middle of the screen, the camera becomes the one
+    // that took it, with the lens placed over the photo, so the wing lines up under the picture
+    const el = asBuilt.photo
+    let a = 0
+    let photo: DOMRect | null = null
+    if (el) {
+      photo = el.getBoundingClientRect()
+      const off = Math.abs(photo.top + photo.height / 2 - window.innerHeight / 2) / window.innerHeight
+      a = photo.height > 0 ? 1 - smooth(0.06, 0.5, off) : 0
+    }
+    if (photo && a > 0.001) {
+      photoPose(photoPos, photoQuat)
+      camera.position.lerp(photoPos, a)
+      camera.quaternion.slerp(photoQuat, a)
+      cam.updateProjectionMatrix()
+      photoProjection(photo, gl.domElement.getBoundingClientRect(), cam.near, cam.far, photoProj)
+      const e = cam.projectionMatrix.elements
+      photoProj.elements.forEach((v, i) => (e[i] += (v - e[i]) * a))
+      cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()
+      throughPhoto.current = true
+    } else if (throughPhoto.current) {
+      throughPhoto.current = false
+      cam.updateProjectionMatrix()
+    }
   })
   return null
 }

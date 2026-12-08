@@ -346,6 +346,14 @@ export const buildSteps: BuildStep[] = [
   },
 ]
 
+/* Manufacturing improvements: what the team would change next time, after the build steps and before paint. */
+export const improvements: string[] = [
+  'Use thicker fiberglass cloth. Ours was 1 mm thin, so it was prone to separating and sensitive to tearing while the epoxy went on.',
+  'Use vacuum bags, which would improve the surface finish, increase the bond and make sanding faster.',
+  'Use the resin for brush application, and the epoxy only if it is applied with a metal roller over thicker fiberglass sheets. The epoxy was too tacky for our thin cloth and brush application.',
+  'Dedicate more time to sanding, with a proper orbital sander. The one we had access to needed a new backing pad.',
+]
+
 /* Paint: its own chapter after the photo wheel (spray-can reveal in the page). */
 export const paintStep: BuildStep = {
   id: 'paint',
@@ -389,6 +397,9 @@ export const bom: BomItem[] = [
   { item: '9/32 in B+G drill bit', supplier: 'Lowes', qty: 1, unit: 5.98 },
   { item: 'Aluminum sheet, 36 × 36 × 1/8 in', supplier: 'Amazon', qty: 1, unit: 97.0 },
 ]
+
+/* Tape across the finished wing: it measures to the CAD (left pane of the CAD vs. as-built wipe). */
+export const measured = { src: build('measure_3924'), caption: 'Tape across the finished wing: it measures out to the CAD dimensions.' }
 
 export const videos = {
   iso: '/media/video/SD_Assem_10_31_ISO.mp4',
