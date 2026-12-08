@@ -66,7 +66,7 @@ const studies: Record<'airfoil' | 'setup', Study> = {
 }
 
 /** Readout inside a trade-study card: the option on screen, then a check when it locks. */
-export default function StudyReadout({ study }: { study: keyof typeof studies }) {
+export default function StudyReadout({ study, onPick }: { study: keyof typeof studies; onPick?: (i: number) => void }) {
   const s = studies[study]
   const root = useRef<HTMLDivElement>(null)
   const value = useRef<HTMLSpanElement>(null)
@@ -114,7 +114,9 @@ export default function StudyReadout({ study }: { study: keyof typeof studies })
       <ol className="wk-sweep__steps" aria-label={s.aria}>
         {s.options.map((o, i) => (
           <li key={o} data-i={i}>
-            {o}
+            <button type="button" onClick={() => onPick?.(i)} title={`Show ${s.label.toLowerCase()} ${o}`}>
+              {o}
+            </button>
           </li>
         ))}
       </ol>
@@ -125,7 +127,7 @@ export default function StudyReadout({ study }: { study: keyof typeof studies })
       )}
       {/* the hint and the lock badge share one slot, so locking never changes the card's height */}
       <div className="wk-sweep__foot" aria-hidden="true">
-        <p className="wk-sweep__hint">Scroll to step through · the page waits</p>
+        <p className="wk-sweep__hint">Scroll or click a name to step through · the page waits</p>
         <span className="wk-sweep__set">
           <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false">
             <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />

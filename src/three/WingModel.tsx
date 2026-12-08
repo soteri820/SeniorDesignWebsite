@@ -23,7 +23,9 @@ export interface Part {
 
 // SolidWorks axes: X = chord (leading edge at +X), Y = span, Z = up.
 // Three axes:      X = span, Y = up, Z = chord (leading edge toward +Z, the viewer).
-const PERM = new THREE.Matrix4().set(0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1)
+export const PERM = new THREE.Matrix4().set(0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1)
+/** Where useWingParts moved the assembly from: a raw CAD point p sits at PERM·p − WING_MID in the scene. */
+export const WING_MID = new THREE.Vector3()
 
 const ROW_OFFSET: Record<Row, [number, number]> = {
   // [up, chord] in metres when fully exploded
@@ -87,6 +89,7 @@ export function useWingParts(): Part[] {
     const mid = box.getCenter(new THREE.Vector3())
     // sit the assembly on y = 0
     mid.y = box.min.y
+    WING_MID.copy(mid)
     raw.forEach((r) => r.geometry.translate(-mid.x, -mid.y, -mid.z))
     // The export only has the outer-section ribs on one side (x < 0). The wing is
     // symmetric and was built with ribs on both sides, so mirror the missing ones.
