@@ -427,6 +427,8 @@ export default function Wake() {
         ))}
 
         <section ref={reg(PAINT_KEY)} className="wk-sec wk-paint">
+          {/* pinned: the text holds still for the section's fixed run of scroll while the cans swirl */}
+          <div className="wk-paint__pin">
           <div className="wk-part">
             <h2>{paintStep.title}</h2>
             <p>The last coat: the print colors go under gloss black.</p>
@@ -453,6 +455,7 @@ export default function Wake() {
               ))}
             </div>
           </article>
+          </div>
         </section>
 
         <section ref={reg(BUDGET_KEY)} className="wk-sec wk-budget">

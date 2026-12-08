@@ -23,6 +23,20 @@
         "5180"
       ],
       "port": 5180
+    },
+    {
+      "name": "compare",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5175",
+        "--strictPort",
+        "--bypass-lock"
+      ],
+      "port": 5175
     }
   ]
 }
