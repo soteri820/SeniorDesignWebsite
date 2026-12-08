@@ -300,6 +300,7 @@ export default function Wake() {
         <a href="#top" className="wk-hud__mark">
           <b>{project.team.replace(/\D/g, '')}</b> Front Wing
         </a>
+        <span className="wk-hud__team">{project.members.join(' · ')}</span>
         {gl && (
           <button
             type="button"
@@ -568,9 +569,8 @@ export default function Wake() {
                 <thead>
                   <tr>
                     <th scope="col">Material</th>
-                    <th scope="col">Supplier</th>
+                    <th scope="col" className="wk-bom__from">Supplier</th>
                     <th scope="col" className="num">Qty</th>
-                    <th scope="col" className="num">Unit</th>
                     <th scope="col" className="num">Cost</th>
                   </tr>
                 </thead>
@@ -578,16 +578,17 @@ export default function Wake() {
                   {bom.map((b) => (
                     <tr key={b.item}>
                       <th scope="row">{b.item}</th>
-                      <td>{b.supplier}</td>
+                      <td className="wk-bom__from">{b.supplier}</td>
                       <td className="num">{b.qty}</td>
-                      <td className="num">{money(b.unit)}</td>
-                      <td className="num">{money(b.qty * b.unit)}</td>
+                      <td className="num" title={`${b.qty} × ${money(b.unit)}`}>{money(b.qty * b.unit)}</td>
                     </tr>
                   ))}
                 </tbody>
                 <tfoot>
                   <tr>
-                    <th scope="row" colSpan={4}>Total</th>
+                    <th scope="row">Total</th>
+                    <td className="wk-bom__from" />
+                    <td />
                     <td className="num">{money(BOM_TOTAL)}</td>
                   </tr>
                 </tfoot>

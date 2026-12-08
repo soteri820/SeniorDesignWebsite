@@ -54,6 +54,7 @@
   display: inline-grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 50%;
   background: var(--lavender); color: var(--void); font-size: 1.35rem; line-height: 1; padding-top: 0.1rem;
 }
+.wk-hud__team { color: var(--grey); font-size: 0.85rem; white-space: nowrap; }
 .wk-hud__switch {
   margin-left: auto;
   display: inline-flex; align-items: center; gap: 0.5rem;
@@ -373,8 +374,8 @@
 }
 .wk-wipe__handle span:first-child { right: 0.5rem; }
 .wk-wipe__handle span:last-child { left: 0.5rem; }
-/* narrow, so the table stays left of the wing turning on the right: long names wrap */
-.wk-card--budget { width: min(31rem, 100%); }
+/* the same 30rem column as the other cards (.wk-card), so the table stays left of the wing turning
+   on the right: short names, no unit-price column (it is in each cost's tooltip), tight rows */
 /* the tape across the finished wing, under the wipe's text */
 .wk-measure { margin-top: 1rem; }
 .wk-measure a { display: block; }
@@ -383,11 +384,12 @@
 .wk-measure figcaption { color: var(--ink-2); }
 .wk-bom { overflow-x: auto; margin-top: 0.5rem; }
 .wk-bom table { width: 100%; border-collapse: collapse; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
-.wk-bom th, .wk-bom td { padding: 0.45rem 0.5rem; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+.wk-bom th, .wk-bom td { padding: 0.32rem 0.4rem; line-height: 1.35; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+.wk-bom :is(th, td):first-child { padding-left: 0; }
+.wk-bom :is(th, td):last-child { padding-right: 0; }
 .wk-bom thead th { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--grey); font-weight: 600; }
 .wk-bom tbody th { font-weight: 400; color: var(--smoke); }
 .wk-bom td { color: var(--grey); white-space: nowrap; }
-.wk-bom tbody td:nth-child(2) { white-space: normal; }
 .wk-bom .num { text-align: right; }
 .wk-bom tfoot th, .wk-bom tfoot td { border-bottom: 0; padding-top: 0.7rem; font-weight: 700; color: var(--smoke); font-size: 0.95rem; }
 .wk-bom tfoot td { color: var(--lavender); }
@@ -457,7 +459,7 @@
   .wk-sec { align-items: flex-end; padding-top: 4.5rem; padding-bottom: 2.5rem; }
   .wk-hud { gap: 0.75rem; padding-top: 0.75rem; padding-bottom: 0.7rem; }
   .wk-hud__switch { padding: 0.45rem 0.75rem; }
-  .wk-hud__chapter { display: none; }
+  .wk-hud__chapter, .wk-hud__team { display: none; }
   .wk-intro { padding-bottom: 2.5rem; }
   .wk-intro h1 { font-size: clamp(2.6rem, 13.5vw, 4rem); }
   .wk-intro__lede { margin: 1rem 0 1.5rem; font-size: 1.05rem; }
@@ -497,6 +499,8 @@
   .wk-paint__pin .wk-card__strip { grid-auto-columns: 3.75rem; }
   .wk-card--budget h2 { font-size: clamp(1.9rem, 9vw, 2.4rem); }
   .wk-bom th, .wk-bom td { padding: 0.4rem 0.35rem; }
+  /* a phone has room for the name, qty and cost on one line, not the supplier too */
+  .wk-bom__from { display: none; }
   .wk-finale { min-height: 120svh; }
 }
 

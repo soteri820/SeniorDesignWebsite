@@ -17,6 +17,7 @@ export const project = {
   title: 'Front Wing',
   course: 'ME473 Senior Design',
   full: '2026 Team 5 Senior Design Project: City College Formula Racing, Front Wing',
+  members: ['Derek', 'Gerasimos', 'Oliver', 'Rin', 'Sandra', 'Soteri'],
 }
 
 export const specs = [
@@ -386,15 +387,15 @@ export interface BomItem {
 }
 
 export const bom: BomItem[] = [
-  { item: '1 oz plain-weave fiberglass cloth, 40 in × 10 yd', supplier: 'National Balsa', qty: 2, unit: 54.99 },
-  { item: '3/16 × 36 in birch hardwood dowels', supplier: 'National Balsa', qty: 20, unit: 0.74 },
-  { item: '13 oz Bob Smith epoxy, 20 min Finish-Cure', supplier: 'National Balsa', qty: 2, unit: 44.99 },
-  { item: 'J-B Weld fiberglass resin, 1 qt', supplier: 'Home Depot', qty: 2, unit: 29.98 },
-  { item: 'J-B Weld Original Cold Weld 2-part epoxy syringe', supplier: 'Home Depot', qty: 3, unit: 7.68 },
-  { item: 'Everbilt 1/4 in × 3 ft aluminum solid round rod', supplier: 'Home Depot', qty: 12, unit: 6.5 },
-  { item: 'Falken Design aluminum composite (ACM) sheet, 36 × 36 × 1/8 in, white', supplier: 'Home Depot', qty: 1, unit: 69.93 },
-  { item: '3M Max Strength spray', supplier: 'Lowes', qty: 1, unit: 18.98 },
-  { item: '9/32 in B+G drill bit', supplier: 'Lowes', qty: 1, unit: 5.98 },
+  { item: 'Fiberglass cloth, 1 oz, 10 yd', supplier: 'Natl. Balsa', qty: 2, unit: 54.99 },
+  { item: 'Birch dowels, 3/16 × 36 in', supplier: 'Natl. Balsa', qty: 20, unit: 0.74 },
+  { item: 'Bob Smith epoxy, 13 oz', supplier: 'Natl. Balsa', qty: 2, unit: 44.99 },
+  { item: 'J-B Weld fiberglass resin', supplier: 'Home Depot', qty: 2, unit: 29.98 },
+  { item: 'J-B Weld Cold Weld epoxy', supplier: 'Home Depot', qty: 3, unit: 7.68 },
+  { item: 'Aluminum rod, 1/4 in × 3 ft', supplier: 'Home Depot', qty: 12, unit: 6.5 },
+  { item: 'ACM sheet, 36 × 36 × 1/8 in', supplier: 'Home Depot', qty: 1, unit: 69.93 },
+  { item: '3M Max Strength spray', supplier: 'Lowe’s', qty: 1, unit: 18.98 },
+  { item: 'Drill bit, 9/32 in', supplier: 'Lowe’s', qty: 1, unit: 5.98 },
   { item: 'Aluminum sheet, 36 × 36 × 1/8 in', supplier: 'Amazon', qty: 1, unit: 97.0 },
 ]
 
