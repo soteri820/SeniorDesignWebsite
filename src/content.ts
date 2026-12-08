@@ -360,6 +360,15 @@ export const paintStep: BuildStep = {
   ],
 }
 
+/* The finished, painted wing: shown under the paint card. */
+export const paintFinished: BuildStep['photos'] = [
+  { src: build('paint_3965'), caption: 'The finished wing, gloss black, from the front.' },
+  { src: build('paint_3955'), caption: 'Three-quarter view: the endplate and all three elements.' },
+  { src: build('paint_3984'), caption: 'From the other side, showing the dip of the center section.' },
+  { src: build('paint_3949'), caption: 'Head-on, on its stand.' },
+  { src: build('paint_1281'), caption: 'The painted wing back in the lab.' },
+]
+
 /* Bill of materials: what the build cost, item by item. */
 export interface BomItem {
   item: string

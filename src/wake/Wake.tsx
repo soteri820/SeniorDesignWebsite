@@ -6,7 +6,7 @@ import FieldLegend from './FieldLegend'
 import Lightbox, { type Shot } from './Lightbox'
 import PaintFx from './PaintFx'
 import { useWheelDrag } from './wheelDrag'
-import { bom, buildSteps, evolution, paintStep, partCount, project, specs } from '../content'
+import { bom, buildSteps, evolution, paintFinished, paintStep, partCount, project, specs } from '../content'
 import './wake.css'
 
 
@@ -45,14 +45,12 @@ export default function Wake() {
     e.preventDefault()
     setShown({ shots, index })
   }
-  // what is switched on while exploring: the model, the photo wheel, the fiberglass
-  const [layers, setLayers] = useState({ model: true, photos: true, glass: true })
-  // the explore panel can go see-through so it doesn't cover the view
-  const [ghost, setGhost] = useState(false)
-  const toggle = useCallback((key: 'model' | 'photos' | 'glass') => {
+  // what is switched on while exploring: the model, the fiberglass, the gloss-black paint
+  const [layers, setLayers] = useState({ model: true, glass: true, paint: false })
+  const toggle = useCallback((key: 'model' | 'glass' | 'paint') => {
     explore[key] = !explore[key]
     explore.fly = null
-    setLayers({ model: explore.model, photos: explore.photos, glass: explore.glass })
+    setLayers({ model: explore.model, glass: explore.glass, paint: explore.paint })
   }, [])
   const gl = useMemo(hasWebGL, [])
   const [streamlines, setStreamlines] = useState(view.streamlines)
@@ -65,12 +63,13 @@ export default function Wake() {
     // start from whatever the story is showing: exploded during the build, closed in the finale
     explore.explode = keys[k].explode
     explore.model = true
-    explore.photos = keys[k].ring >= 0
     explore.glass = keys[k].wrap > 0.5
+    // painted if the story has already reached the paint
+    explore.paint = k >= PAINT_KEY
     explore.fly = null
     explore.on = true
     setExplode(explore.explode)
-    setLayers({ model: explore.model, photos: explore.photos, glass: explore.glass })
+    setLayers({ model: explore.model, glass: explore.glass, paint: explore.paint })
     setExploring(true)
   }, [k])
   const exitExplore = useCallback(() => {
@@ -85,9 +84,8 @@ export default function Wake() {
     root.style.overflow = 'hidden'
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') exitExplore()
-      const key = ({ m: 'model', p: 'photos', g: 'glass' } as const)[e.key.toLowerCase()]
+      const key = ({ m: 'model', g: 'glass', p: 'paint' } as const)[e.key.toLowerCase()]
       if (key && !e.ctrlKey && !e.metaKey && !e.altKey) toggle(key)
-      if (e.key.toLowerCase() === 't' && !e.ctrlKey && !e.metaKey && !e.altKey) setGhost((g) => !g)
     }
     window.addEventListener('keydown', onKey)
     return () => {
@@ -224,7 +222,6 @@ export default function Wake() {
             : k === BUDGET_KEY
               ? 'Budget'
               : 'Finish'
-  const inBuild = k >= BURST_KEY && k < PAINT_KEY
   const canExplore = gl && k >= BURST_KEY
 
   return (
@@ -267,29 +264,20 @@ export default function Wake() {
 
       {canExplore && !exploring && (
         <button type="button" className="wk-explore-cta" onClick={enterExplore}>
-          {inBuild ? 'Explore the photo wheel' : 'Explore the model'}
+          Explore the model
         </button>
       )}
       {exploring && (
-        <div className={`wk-explore ${ghost ? 'wk-explore--ghost' : ''}`} role="group" aria-label="3D view controls">
+        <div className="wk-explore" role="group" aria-label="3D view controls">
           <div className="wk-explore__head">
             <span>View</span>
-            <button
-              type="button"
-              className="wk-explore__ghost"
-              aria-pressed={ghost}
-              title="Make this panel see-through (T)"
-              onClick={() => setGhost((g) => !g)}
-            >
-              {ghost ? 'Solid' : 'See-through'} <kbd>T</kbd>
-            </button>
           </div>
           <div className="wk-explore__row wk-explore__layers">
             {(
               [
                 ['model', 'Model', 'M'],
-                ['photos', 'Photo wheel', 'P'],
                 ['glass', 'Fiberglass', 'G'],
+                ['paint', 'Paint', 'P'],
               ] as const
             ).map(([key, label, kbd]) => (
               <button
@@ -297,7 +285,7 @@ export default function Wake() {
                 type="button"
                 className="wk-toggle"
                 aria-pressed={layers[key]}
-                disabled={key === 'glass' && !layers.model}
+                disabled={key !== 'model' && !layers.model}
                 onClick={() => toggle(key)}
               >
                 {label} <kbd>{kbd}</kbd>
@@ -324,7 +312,7 @@ export default function Wake() {
             </button>
           </div>
           <p className="wk-explore__hint">
-            Drag to rotate · Scroll to zoom · Right-drag to pan · Double-click a photo to fly to it
+            Drag to rotate · Scroll to zoom · Right-drag to pan
           </p>
         </div>
       )}
@@ -455,6 +443,14 @@ export default function Wake() {
             <div className="wk-card__strip">
               {paintStep.photos.map((p, pi) => (
                 <a key={p.src} href={p.src} onClick={popOut(paintStep.photos, pi)} title={p.caption}>
+                  <img src={thumb(p.src)} alt={p.caption} loading="lazy" />
+                </a>
+              ))}
+            </div>
+            <p className="wk-card__sub">The finished wing</p>
+            <div className="wk-finished">
+              {paintFinished.map((p, pi) => (
+                <a key={p.src} href={p.src} onClick={popOut(paintFinished, pi)} title={p.caption}>
                   <img src={thumb(p.src)} alt={p.caption} loading="lazy" />
                 </a>
               ))}

@@ -214,18 +214,22 @@ function Wing() {
   )
   const base = useMemo(() => materials.map((m) => m.color.clone()), [materials])
   const coat = useRef(-1)
+  const shownCoat = useRef(0)
   useFrame((_, dt) => {
     const s = sample(timeline.u)
-    // paint: the print colours go to gloss black while the spray cloud covers the wing
-    if (paint.coat !== coat.current) {
-      coat.current = paint.coat
+    // paint: the print colours go to gloss black while the spray cloud covers the wing;
+    // while exploring, the reader's Paint switch fades it on and off instead
+    shownCoat.current = explore.on ? THREE.MathUtils.damp(shownCoat.current, explore.paint ? 1 : 0, 6, dt) : paint.coat
+    const c = Math.abs(shownCoat.current - Math.round(shownCoat.current)) < 0.002 ? Math.round(shownCoat.current) : shownCoat.current
+    if (c !== coat.current) {
+      coat.current = c
       materials.forEach((mat, i) => {
-        mat.color.copy(base[i]).lerp(PAINTED, paint.coat)
-        mat.roughness = 0.38 - 0.16 * paint.coat
-        mat.metalness = (parts[i].category === 'rib' || parts[i].category === 'dowel' ? 0.85 : 0) * (1 - paint.coat)
+        mat.color.copy(base[i]).lerp(PAINTED, c)
+        mat.roughness = 0.38 - 0.16 * c
+        mat.metalness = (parts[i].category === 'rib' || parts[i].category === 'dowel' ? 0.85 : 0) * (1 - c)
       })
       // the glass disappears under the paint
-      skins.forEach((ls) => ls.forEach((sk) => { (sk.material as THREE.MeshStandardMaterial).opacity = 0.27 * (1 - paint.coat) }))
+      skins.forEach((ls) => ls.forEach((sk) => { (sk.material as THREE.MeshStandardMaterial).opacity = 0.27 * (1 - c) }))
     }
     const exTarget = explore.on ? explore.explode : num(s, (k) => k.explode)
     ex.current = THREE.MathUtils.damp(ex.current, exTarget, 4, dt)
@@ -295,7 +299,7 @@ function Tires() {
 }
 
 /* ---------------- build photos orbiting the exploded wing ---------------- */
-const photos = buildSteps.flatMap((b, si) => b.photos.map((p) => ({ src: thumb(p.src), full: p.src, step: si })))
+const photos = buildSteps.flatMap((b, si) => b.photos.map((p) => ({ src: thumb(p.src), step: si })))
 // photo height, the gap between neighbours and the wider gap between steps (world units of arc)
 const PH = 0.32
 const GAP = 0.05
@@ -309,7 +313,7 @@ const ringP = new THREE.Vector3()
 const facer = new THREE.Object3D()
 const groupQ = new THREE.Quaternion()
 const Y = new THREE.Vector3(0, 1, 0)
-function PhotoRing({ hiRes }: { hiRes: boolean }) {
+function PhotoRing() {
   const textures = useTexture(photos.map((p) => p.src))
   const g = useRef<THREE.Group>(null)
   const refs = useRef<(THREE.Mesh | null)[]>([])
@@ -372,8 +376,8 @@ function PhotoRing({ hiRes }: { hiRes: boolean }) {
   }, [items, R])
   useFrame((state, dt) => {
     const s = sample(timeline.u)
-    // while exploring, the reader switches the wheel on and off
-    shown.current = THREE.MathUtils.damp(shown.current, explore.on ? (explore.photos ? 1 : 0) : num(s, (k) => (k.ring >= 0 ? 1 : 0)), 5, dt)
+    // the wheel belongs to the story: it is put away while exploring
+    shown.current = THREE.MathUtils.damp(shown.current, explore.on ? 0 : num(s, (k) => (k.ring >= 0 ? 1 : 0)), 5, dt)
     const vis = shown.current
     // the turn follows the scroll continuously, so dragging the wheel and scrolling the page are one motion
     const cont = ringStep(timeline.u)
@@ -434,58 +438,40 @@ function PhotoRing({ hiRes }: { hiRes: boolean }) {
           ref={(m) => { refs.current[i] = m }}
           position={[Math.sin(it.ang) * R, 0, Math.cos(it.ang) * R]}
           rotation={[0, it.ang, 0]}
-          onDoubleClick={(e) => {
-            if (!explore.on || !explore.photos) return
-            e.stopPropagation()
-            // fly to face this photo, close enough to fill the view
-            const m = e.object
-            const p = m.getWorldPosition(new THREE.Vector3())
-            const out = new THREE.Vector3(0, 0, 1).applyQuaternion(m.getWorldQuaternion(new THREE.Quaternion()))
-            const back = (it.h / 2 / Math.tan((17 * Math.PI) / 180)) * 1.4
-            explore.fly = { pos: p.clone().addScaledVector(out, back).toArray() as V3, look: p.toArray() as V3 }
-          }}
         >
           <planeGeometry args={[it.w, it.h]} />
           <meshBasicMaterial map={it.tex} transparent opacity={0} toneMapped={false} side={THREE.DoubleSide} />
         </mesh>
       ))}
-      {hiRes && (
-        <Suspense fallback={null}>
-          <HiResPhotos meshes={refs} />
-        </Suspense>
-      )}
     </group>
   )
 }
 
-// full-resolution photos, loaded only once the reader starts exploring the wheel
-function HiResPhotos({ meshes }: { meshes: { current: (THREE.Mesh | null)[] } }) {
-  const textures = useTexture(photos.map((p) => p.full))
-  useEffect(() => {
-    textures.forEach((tex, i) => {
-      const m = meshes.current[i]
-      if (!m) return
-      tex.colorSpace = THREE.SRGBColorSpace
-      tex.anisotropy = 8
-      const mat = m.material as THREE.MeshBasicMaterial
-      mat.map = tex
-      mat.needsUpdate = true
-    })
-  }, [textures, meshes])
-  return null
-}
-
+/* the floor grid: dark lines on the dark page; once the page turns white the story drops it,
+   but while exploring it stays, drawn in light grey so it reads on the white */
 function Floor() {
-  const g = useRef<THREE.GridHelper>(null)
-  useFrame(() => {
-    if (!g.current) return
+  const dark = useRef<THREE.GridHelper>(null)
+  const light = useRef<THREE.GridHelper>(null)
+  const lit = useRef(0)
+  useFrame((_, dt) => {
+    if (!dark.current || !light.current) return
     const w = num(sample(timeline.u), (k) => k.white ?? 0)
-    const mat = g.current.material as THREE.LineBasicMaterial
-    mat.transparent = true
-    mat.opacity = 1 - w
-    g.current.visible = w < 0.99
+    lit.current = THREE.MathUtils.damp(lit.current, explore.on ? 1 : 0, 6, dt)
+    const set = (g: THREE.GridHelper, o: number) => {
+      const mat = g.material as THREE.LineBasicMaterial
+      mat.transparent = true
+      mat.opacity = o
+      g.visible = o > 0.01
+    }
+    set(dark.current, 1 - w)
+    set(light.current, w * lit.current)
   })
-  return <gridHelper ref={g} args={[12, 48, '#2a2e33', '#16191c']} position={[0, -0.001, 0]} />
+  return (
+    <>
+      <gridHelper ref={dark} args={[12, 48, '#2a2e33', '#16191c']} position={[0, -0.001, 0]} />
+      <gridHelper ref={light} args={[12, 48, '#b9bec4', '#dcdfe3']} position={[0, -0.001, 0]} />
+    </>
+  )
 }
 
 /* the paint chapter turns the whole page white, and it stays white to the end */
@@ -522,7 +508,7 @@ export default function WakeScene({ exploring }: { exploring: boolean }) {
         <Tires />
         <SprayCans />
         <Suspense fallback={null}>
-          <PhotoRing hiRes={exploring} />
+          <PhotoRing />
         </Suspense>
       </Suspense>
       <OrbitControls
