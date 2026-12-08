@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import WakeScene from './WakeScene'
 import { AIRFOIL_KEY, DESIGN_KEY, explore, keys, PAINT_KEY, SETUP_KEY, studies, thumb, tickStudies, timeline, view, type Study } from './timeline'
 import StudyReadout, { SweepCheck, useFrameLoop } from './SweepReadout'
@@ -432,17 +432,31 @@ export default function Wake() {
                 {i + FIRST_STAGE === SETUP_KEY && <StudyReadout study="setup" onPick={(i) => pick('setup', i)} />}
                 <p className="wk-card__call">
                   <b>{verdictWord[s.verdict]}</b>
-                  {s.decision}
+                  {s.decision.split('\n').map((line, li) => (
+                    <Fragment key={li}>
+                      {li > 0 && <br />}
+                      {line}
+                    </Fragment>
+                  ))}
                 </p>
-                {s.figures.length > 0 && (
+                {/* study stages may hide the lead figure, so their list keeps it; elsewhere the lead
+                    is always shown beside the card, so the list skips it rather than repeat it */}
+                {(() => {
+                  const study = i + FIRST_STAGE === AIRFOIL_KEY || i + FIRST_STAGE === SETUP_KEY
+                  const skip = study ? 0 : 1
+                  const rest = s.figures.slice(skip)
+                  if (rest.length === 0) return null
+                  return (
                   <details className="wk-card__figs">
                     <summary>
-                      {s.figures.length === 1 ? 'Open the figure' : `All ${s.figures.length} figures`}
+                      {study
+                        ? rest.length === 1 ? 'Open the figure' : `All ${rest.length} figures`
+                        : rest.length === 1 ? 'One more figure' : `${rest.length} more figures`}
                     </summary>
                     <div>
-                      {s.figures.map((f, fi) => (
+                      {rest.map((f, fi) => (
                         <figure key={f.src}>
-                          <a href={f.src} onClick={popOut(s.figures, fi)}>
+                          <a href={f.src} onClick={popOut(s.figures, fi + skip)}>
                             <img src={f.src} alt={f.caption} loading="lazy" />
                           </a>
                           <figcaption>{f.caption}</figcaption>
@@ -450,7 +464,8 @@ export default function Wake() {
                       ))}
                     </div>
                   </details>
-                )}
+                  )
+                })()}
               </article>
               {s.figures[0] && (
                 <figure className="wk-lead">

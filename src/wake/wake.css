@@ -373,7 +373,8 @@
 }
 .wk-wipe__handle span:first-child { right: 0.5rem; }
 .wk-wipe__handle span:last-child { left: 0.5rem; }
-.wk-card--budget { width: min(44rem, 100%); }
+/* narrow, so the table stays left of the wing turning on the right: long names wrap */
+.wk-card--budget { width: min(31rem, 100%); }
 /* the tape across the finished wing, under the wipe's text */
 .wk-measure { margin-top: 1rem; }
 .wk-measure a { display: block; }
@@ -386,6 +387,7 @@
 .wk-bom thead th { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--grey); font-weight: 600; }
 .wk-bom tbody th { font-weight: 400; color: var(--smoke); }
 .wk-bom td { color: var(--grey); white-space: nowrap; }
+.wk-bom tbody td:nth-child(2) { white-space: normal; }
 .wk-bom .num { text-align: right; }
 .wk-bom tfoot th, .wk-bom tfoot td { border-bottom: 0; padding-top: 0.7rem; font-weight: 700; color: var(--smoke); font-size: 0.95rem; }
 .wk-bom tfoot td { color: var(--lavender); }
