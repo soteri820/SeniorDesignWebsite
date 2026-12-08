@@ -40,6 +40,11 @@ const lerp3 = (a: V3, b: V3, t: number, out: THREE.Vector3) =>
 // intro framing, as shares of the full viewport: the right two-thirds are 0.667 wide;
 // the rest is margin for the pointer parallax and the endplates' perspective
 const INTRO_SHARE = { w: 0.56, h: 0.6 }
+// portrait screens: the wing spans most of the width and sits in the upper part of the screen
+const BASE_FOV = 34
+const BASE_TAN = Math.tan(THREE.MathUtils.degToRad(BASE_FOV / 2))
+const PORTRAIT_SHARE = { w: 0.86, h: 0.32 }
+const PORTRAIT_LIFT = 0.2
 // the canvas sits under the story, so read the pointer from the window
 const mouse = { x: 0, y: 0 }
 if (typeof window !== 'undefined')
@@ -145,8 +150,16 @@ function Rig() {
       spin.pitch = phi0 - sph.phi
       tp.copy(tl).add(off.setFromSpherical(sph))
     }
+    // portrait (phones): a 34° lens would have to back far off to fit the wide wing across a
+    // narrow screen, out into the fog; widen the lens instead so the camera stays close
+    const aspect = size.width / size.height
+    const fov = aspect < 1 ? THREE.MathUtils.clamp(2 * THREE.MathUtils.radToDeg(Math.atan((BASE_TAN * 0.9) / aspect)), BASE_FOV, 58) : BASE_FOV
+    if (Math.abs(cam.fov - fov) > 0.01) {
+      cam.fov = fov
+      cam.updateProjectionMatrix()
+    }
     // design stages: keep the model at the same share of the screen as parts are added
-    frame(s.a, s.b, s.t, cam, tp, tl, wide ? { w: 0.5 + (INTRO_SHARE.w - 0.5) * intro, h: 0.5 + (INTRO_SHARE.h - 0.5) * intro } : undefined)
+    frame(s.a, s.b, s.t, cam, tp, tl, wide ? { w: 0.5 + (INTRO_SHARE.w - 0.5) * intro, h: 0.5 + (INTRO_SHARE.h - 0.5) * intro } : aspect < 1 ? PORTRAIT_SHARE : undefined)
     // a little parallax from the pointer, and a slow drift in the finale
     pointer.current.x = THREE.MathUtils.damp(pointer.current.x, mouse.x, 2, dt)
     pointer.current.y = THREE.MathUtils.damp(pointer.current.y, mouse.y, 2, dt)
@@ -176,6 +189,9 @@ function Rig() {
     const centred = num(s, (k) => k.centre ?? 0)
     const shift = (0.13 + (1 / 6 - 0.13) * intro) * (1 - centred)
     if (wide) cam.setViewOffset(size.width, size.height, -size.width * shift, 0, size.width, size.height)
+    // portrait: the story text sits at the bottom, so lift the subject into the upper part of the screen
+    // (a little more in the paint chapter, whose pinned column is the tallest)
+    else if (aspect < 1) cam.setViewOffset(size.width, size.height, 0, size.height * (PORTRAIT_LIFT + 0.13 * centred), size.width, size.height)
     else if (cam.view) cam.clearViewOffset()
   })
   return null

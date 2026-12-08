@@ -309,7 +309,8 @@ export default function Wake() {
             </button>
           </div>
           <p className="wk-explore__hint">
-            Drag to rotate · Scroll to zoom · Right-drag to pan
+            <span className="wk-mouse-only">Drag to rotate · Scroll to zoom · Right-drag to pan</span>
+            <span className="wk-touch-only">Drag to rotate · Pinch to zoom · Two fingers to pan</span>
           </p>
         </div>
       )}
