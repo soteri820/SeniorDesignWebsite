@@ -153,7 +153,10 @@ function Rig() {
     // portrait (phones): a 34° lens would have to back far off to fit the wide wing across a
     // narrow screen, out into the fog; widen the lens instead so the camera stays close
     const aspect = size.width / size.height
-    const fov = aspect < 1 ? THREE.MathUtils.clamp(2 * THREE.MathUtils.radToDeg(Math.atan((BASE_TAN * 0.9) / aspect)), BASE_FOV, 58) : BASE_FOV
+    // the phone's model band (wake.css) is only a little wider than tall: widen the lens to the
+    // horizontal view of a 1.6 screen, so the close-ups keep their subject in frame
+    const lens = (k: number) => THREE.MathUtils.clamp(2 * THREE.MathUtils.radToDeg(Math.atan((BASE_TAN * k) / aspect)), BASE_FOV, 58)
+    const fov = aspect < 1 ? lens(0.9) : !wide && aspect < 1.6 ? lens(1.6) : BASE_FOV
     if (Math.abs(cam.fov - fov) > 0.01) {
       cam.fov = fov
       cam.updateProjectionMatrix()

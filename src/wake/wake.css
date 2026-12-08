@@ -426,6 +426,35 @@
   .wk-finale { min-height: 120svh; }
 }
 
+/* portrait phones: the wing gets its own band under the header, drawn above the story, so the
+   text and cards scroll up underneath it instead of over it */
+@media (max-width: 760px) and (orientation: portrait) {
+  .wk {
+    --wk-head: 3.8rem;
+    --wk-band: 38svh;
+    /* below the band the page itself shows: dark, then white from the paint chapter on */
+    background: color-mix(in srgb, #fff calc(var(--wk-white, 0) * 100%), var(--void));
+  }
+  .wk-canvas { inset: auto; top: var(--wk-head); left: 0; right: 0; height: var(--wk-band); z-index: 3; }
+  .wk-canvas::after {
+    /* a soft edge where the content slides under the model */
+    content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--line); opacity: 0.6;
+  }
+  .wk--explore .wk-canvas { inset: 0; height: auto; }
+  .wk-scrim { display: none; }
+  .wk-sec { padding-top: calc(var(--wk-head) + var(--wk-band) + 1.25rem); min-height: 100svh; }
+  .wk-intro { padding-top: calc(var(--wk-head) + var(--wk-band) + 1.25rem); justify-content: flex-start; }
+  .wk-check { z-index: 4; top: calc(var(--wk-head) + var(--wk-band) / 2); }
+  /* CFD / FEA key: tucked into the foot of the model's band */
+  .wk-legend { z-index: 4; top: auto; bottom: auto; top: calc(var(--wk-head) + var(--wk-band) - 3.2rem); padding: 0.4rem 0.6rem; gap: 0.2rem; }
+  .wk-legend__flag { display: none; }
+  .wk-legend__title { font-size: 0.7rem; }
+  /* paint: the pinned column sits below the band */
+  .wk-paint__pin { padding-top: calc(var(--wk-head) + var(--wk-band) + 0.75rem); padding-bottom: 0.75rem; justify-content: flex-start; }
+  .wk-paint__pin .wk-part h2 { font-size: clamp(1.9rem, 9vw, 2.4rem); }
+  .wk-paint__pin .wk-card > p { font-size: 0.95rem; }
+}
+
 /* a figure popped out to the middle of the screen */
 .wk-lightbox {
   position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0;
