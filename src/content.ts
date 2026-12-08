@@ -18,6 +18,8 @@ export const project = {
   course: 'ME473 Senior Design',
   full: '2026 Team 5 Senior Design Project: City College Formula Racing, Front Wing',
   members: ['Derek', 'Gerasimos', 'Oliver', 'Rin', 'Sandra', 'Soteri'],
+  /* where the site lives (fly.toml); public/qr-site.svg encodes this, so regenerate it if it moves */
+  url: 'https://ccfr-front-wing.fly.dev',
 }
 
 export const specs = [

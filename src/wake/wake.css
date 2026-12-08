@@ -327,7 +327,11 @@
 .wk-paintfx { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
 .wk-paintfx canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .wk--paint .wk-explore-cta { opacity: 0; pointer-events: none; }
-.wk-explore-cta { transition: opacity 0.3s; }
+.wk-explore-cta { transition: opacity 0.3s, bottom 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+/* the finale's QR code takes the bottom of the screen, so the button moves up under the header */
+@media (min-width: 761px) {
+  .wk--finale .wk-explore-cta { bottom: calc(100svh - var(--wk-hud, 4rem) - 1rem - 2.7rem); }
+}
 
 /* Setup 11 dimensions inside a stage card */
 .wk-dims { margin: 0 0 1rem; padding: 0.75rem 0.9rem; border: 1px solid color-mix(in srgb, var(--lavender) 45%, var(--line)); background: color-mix(in srgb, var(--lavender) 5%, transparent); }
@@ -394,10 +398,16 @@
 .wk-bom tfoot th, .wk-bom tfoot td { border-bottom: 0; padding-top: 0.7rem; font-weight: 700; color: var(--smoke); font-size: 0.95rem; }
 .wk-bom tfoot td { color: var(--lavender); }
 
-.wk-finale { min-height: 160svh; flex-direction: column; align-items: flex-start; justify-content: flex-end; }
-.wk-finale h2 { margin: 0; font-size: clamp(4.5rem, 12vw, 11rem); font-weight: 700; line-height: 0.8; text-transform: uppercase; }
-.wk-finale__by { margin: 1rem 0 2rem; color: var(--grey); }
-.wk-finale__note { margin: 2rem 0 0; font-size: 0.82rem; color: var(--grey); max-width: 60ch; }
+/* the last screen: the title held down at the foot of the page, clear of the wing turning above it,
+   and the site's QR code at the opposite edge, exactly as tall as the title's block (the text sets
+   the row's height; the code is pinned to its top and bottom and stays square) */
+.wk-finale { min-height: 160svh; flex-direction: column; align-items: stretch; justify-content: flex-end; padding-bottom: 1.5rem; }
+.wk-finale__foot { position: relative; }
+.wk-finale h2 { margin: 0; font-size: clamp(3.5rem, min(11vw, 17svh), 10rem); font-weight: 700; line-height: 0.8; text-transform: uppercase; }
+.wk-finale__by { margin: 1rem 0 0; color: var(--grey); }
+.wk-finale__note { margin: 1rem 0 0; font-size: 0.82rem; color: var(--grey); max-width: 60ch; }
+.wk-finale__qr { position: absolute; top: 0; right: 0; bottom: 0; display: block; aspect-ratio: 1; }
+.wk-finale__qr img { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 
 /* ---------- explore mode: the reader drives the 3D view ---------- */
 .wk-explore-cta,
@@ -501,7 +511,8 @@
   .wk-bom th, .wk-bom td { padding: 0.4rem 0.35rem; }
   /* a phone has room for the name, qty and cost on one line, not the supplier too */
   .wk-bom__from { display: none; }
-  .wk-finale { min-height: 120svh; }
+  /* room under the last line for the Explore button, which stays at the bottom here */
+  .wk-finale { min-height: 120svh; padding-bottom: 4.5rem; }
 }
 
 /* portrait phones: the wing gets its own band under the header, drawn above the story, so the
@@ -521,6 +532,8 @@
   .wk--explore .wk-canvas { inset: 0; height: auto; }
   .wk-scrim { display: none; }
   .wk-sec { padding-top: calc(var(--wk-head) + var(--wk-band) + 1.25rem); min-height: 100svh; }
+  /* a phone is already on the site, and the QR code would push the title up under the band */
+  .wk-finale__qr { display: none; }
   .wk-stage__col, .wk-build .wk-card { top: calc(var(--wk-head) + var(--wk-band) + 0.75rem); }
   /* the model already has its own band here, so no empty opening screen */
   .wk-intro { --wk-hold: 0px; min-height: 100svh; padding-top: calc(var(--wk-head) + var(--wk-band) + 1.25rem); justify-content: flex-start; }

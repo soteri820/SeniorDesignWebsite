@@ -285,7 +285,7 @@ export default function Wake() {
   const canExplore = gl && k >= BURST_KEY
 
   return (
-    <div className={`wk ${gl ? '' : 'wk--flat'} ${exploring ? 'wk--explore' : ''} ${k === PAINT_KEY ? 'wk--paint' : ''}`}>
+    <div className={`wk ${gl ? '' : 'wk--flat'} ${exploring ? 'wk--explore' : ''} ${k === PAINT_KEY ? 'wk--paint' : ''} ${k === BUDGET_KEY + 1 ? 'wk--finale' : ''}`}>
       {gl && (
         <div className="wk-canvas" aria-hidden={!exploring} role="img" aria-label={`3D model of the front wing, ${partCount} parts`}>
           <WakeScene exploring={exploring} />
@@ -598,11 +598,18 @@ export default function Wake() {
         </section>
 
         <section ref={reg(BUDGET_KEY + 1)} className="wk-sec wk-finale">
-          <h2>Front Wing</h2>
-          <p className="wk-finale__by">
-            {project.year} {project.team} Senior Design · {project.club}
-          </p>
-          <p className="wk-finale__note">Every CFD image is the team’s own Ansys Fluent output.</p>
+          <div className="wk-finale__foot">
+            <div className="wk-finale__text">
+              <h2>Front Wing</h2>
+              <p className="wk-finale__by">
+                {project.year} {project.team} Senior Design · {project.club}
+              </p>
+              <p className="wk-finale__note">Every CFD image is the team’s own Ansys Fluent output.</p>
+            </div>
+            <a className="wk-finale__qr" href={project.url} title={`Scan to open ${project.url.replace(/^https?:\/\//, '')}`}>
+              <img src="/qr-site.svg" alt={`QR code for ${project.url}`} width={33} height={33} />
+            </a>
+          </div>
         </section>
       </main>
       {shown && (
