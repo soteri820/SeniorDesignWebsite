@@ -1,10 +1,11 @@
 """Copy curated CONTEXT media into public/media at web sizes.
 
-Usage: python tools/prep_media.py
+Usage: python tools/prep_media.py [group ...]   (e.g. "fea"; default: all)
 Photos are EXIF-rotated, resized to <=1800px on the long edge and saved as
 JPEG q82 (PNG for CAD line drawings). Videos are copied as-is.
 """
 import shutil
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageOps
@@ -17,6 +18,7 @@ MAX = 1800
 # (source relative to CONTEXT, output name)
 FILES = {
     "cfd": sorted(p.relative_to(SRC).as_posix() for p in (SRC / "CFD Images").glob("*.jpeg")),
+    "fea": sorted(p.relative_to(SRC).as_posix() for p in (SRC / "FEA Images").glob("*.png")),
     "cad": [
         "RinUploads/6_1_Initial_Freeform.webp",
         "RinUploads/9_20_Initial_ExplodedView.png",
@@ -78,15 +80,17 @@ def slug(name: str) -> str:
     return keep.strip("-").lower()
 
 
-def main():
+def main(only=None):
     for group, items in FILES.items():
+        if only and group not in only:
+            continue
         d = OUT / group
         d.mkdir(parents=True, exist_ok=True)
         for rel in items:
             src = SRC / rel
             im = ImageOps.exif_transpose(Image.open(src))
             im.thumbnail((MAX, MAX), Image.LANCZOS)
-            lineart = group == "cad" and src.suffix.lower() == ".png" and "IMG" not in src.name
+            lineart = group in ("cad", "fea") and src.suffix.lower() == ".png" and "IMG" not in src.name
             if lineart:
                 dst = d / (slug(rel) + ".png")
                 im.save(dst, optimize=True)
@@ -94,6 +98,8 @@ def main():
                 dst = d / (slug(rel) + ".jpg")
                 im.convert("RGB").save(dst, quality=82, optimize=True, progressive=True)
             print(f"{group}/{dst.name}  {im.size[0]}x{im.size[1]}  {dst.stat().st_size//1024} KB")
+    if only and "video" not in only:
+        return
     vd = OUT / "video"
     vd.mkdir(parents=True, exist_ok=True)
     for rel in VIDEOS:
@@ -102,4 +108,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(set(sys.argv[1:]) or None)

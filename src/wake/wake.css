@@ -236,19 +236,11 @@
 @media (max-height: 1100px) {
   .wk-stage--study .wk-lead { display: none; }
 }
-.wk-lead img { display: block; width: 100%; max-height: min(22rem, 32svh); object-fit: contain; background: #fff; transition: opacity 0.2s; }
+.wk-lead img { display: block; width: 100%; max-height: min(20rem, 27svh); object-fit: contain; background: #fff; transition: opacity 0.2s; }
 .wk-lead a:hover img { opacity: 0.88; }
 .wk-lead figcaption { margin-top: 0.5rem; }
 
-.wk-card__figs { margin-top: 0.4rem; }
-.wk-card__figs summary {
-  cursor: pointer; font-size: 0.85rem; font-weight: 700; color: var(--smoke);
-  text-decoration: underline; text-underline-offset: 0.25em; text-decoration-color: var(--grey);
-}
-.wk-card__figs summary:hover { text-decoration-color: var(--smoke); }
-.wk-card__figs > div { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 0.8rem; }
 .wk figure { margin: 0; }
-.wk-card__figs img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: contain; background: #fff; }
 .wk figcaption { margin-top: 0.35rem; font-size: 0.78rem; line-height: 1.35; color: var(--grey); }
 
 /* part titles: Analysis & Design, Manufacturing, Paint */
@@ -494,7 +486,6 @@
   }
   .wk-explore__layers { grid-template-columns: 1fr 1fr; }
   .wk-explore .wk-toggle, .wk-explore button { padding: 0.6rem 0.75rem; }
-  .wk-card__figs > div { grid-template-columns: 1fr; }
   /* trade-study readouts squeeze onto the narrowest phones */
   .wk-sweep { padding: 0.7rem 0.75rem; }
   .wk-sweep__steps { gap: 0.2rem; }
@@ -592,4 +583,83 @@
   0% { opacity: 0; transform: translate(-50%, -50%); }
   15%, 70% { opacity: 1; transform: translate(-50%, -50%); }
   100% { opacity: 0; transform: translate(-50%, -50%); }
+}
+
+/* Structure check (FeaCard.tsx): read-outs, von Mises against strength, mesh */
+.wk-fea__stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; margin: 0 0 1rem; background: var(--line); border: 1px solid var(--line); }
+.wk-fea__stats > div { display: grid; align-content: start; gap: 0.15rem; padding: 0.65rem 0.75rem 0.7rem; background: var(--void); }
+.wk-fea__stats dt { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--grey); }
+.wk-fea__stats dd { margin: 0.1rem 0 0; font-family: 'Saira Condensed', sans-serif; font-size: 2.1rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.wk-fea__stats dd small { margin-left: 0.2rem; font-family: 'Archivo', sans-serif; font-size: 0.75rem; font-weight: 400; color: var(--grey); }
+.wk-fea__stats .is-hot dd { color: var(--orange); }
+.wk-fea__stats span { font-size: 0.72rem; line-height: 1.3; color: var(--grey); }
+.wk-fea__mat { width: 100%; margin: 0 0 1rem; border-collapse: collapse; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.wk-fea__mat caption { margin-bottom: 0.4rem; text-align: left; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--grey); }
+.wk-fea__mat th, .wk-fea__mat td { padding: 0.35rem 0.5rem 0.35rem 0; text-align: left; vertical-align: top; border-top: 1px solid var(--line); }
+.wk-fea__mat thead th { padding-top: 0; font-size: 0.68rem; font-weight: 400; color: var(--grey); border-top: 0; }
+.wk-fea__mat tbody th { font-weight: 700; }
+.wk-fea__mat :is(th, td) span { display: block; font-size: 0.7rem; font-weight: 400; color: var(--grey); }
+.wk-fea__mat .wk-fea__fos { padding-right: 0; text-align: right; font-family: 'Saira Condensed', sans-serif; font-size: 1.3rem; font-weight: 700; line-height: 1; color: var(--green); }
+.wk-fea__mat thead th:last-child { text-align: right; padding-right: 0; }
+.wk-fea__mesh { display: grid; gap: 0.25rem; margin: 0.9rem 0 0; }
+.wk-fea__mesh > div { display: grid; grid-template-columns: 7.2rem 1fr; gap: 0.6rem; font-size: 0.78rem; }
+.wk-fea__mesh dt { color: var(--grey); }
+.wk-fea__mesh dd { margin: 0; }
+.wk-fea__earlier { margin: 0.9rem 0 0; font-size: 0.78rem; color: var(--grey); }
+.wk-fea__lead img { max-height: min(18rem, 19svh); }
+
+/* a stage's figures as a thumbnail strip (Figures.tsx), as on the photo wheel */
+.wk-figs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.4rem; margin-top: 0.6rem; }
+.wk-figs :is(a, button) { display: block; padding: 0; background: #fff; border: 2px solid transparent; cursor: pointer; transition: opacity 0.2s, border-color 0.2s; }
+.wk-figs img { display: block; width: 100%; max-height: none; aspect-ratio: 4 / 3; object-fit: contain; }
+.wk-figs button[aria-pressed='false'] { opacity: 0.55; }
+.wk-figs :is(a, button):hover { opacity: 1; border-color: var(--grey); }
+.wk-figs button[aria-pressed='true'] { border-color: var(--smoke); }
+.wk-figs :is(a, button):focus-visible { outline: 2px solid var(--smoke); outline-offset: 2px; }
+.wk-figs__count { margin-right: 0.5rem; color: var(--smoke); font-variant-numeric: tabular-nums; }
+.wk-figs-card .wk-card__sub { margin-top: 0.9rem; }
+.wk-figs-card .wk-figs { margin-top: 0; }
+.wk-lead > .wk-figs { margin: 0 0 0.6rem; }
+/* study stages: the strip shows in the card only while the large figure is hidden */
+.wk-figs-card--study { display: none; }
+@media (max-height: 1100px) {
+  .wk-figs-card--study { display: block; }
+}
+.wk-fea__more { margin-top: 0.4rem; }
+.wk-fea__more summary { cursor: pointer; font-size: 0.85rem; font-weight: 700; text-decoration: underline; text-underline-offset: 0.25em; text-decoration-color: var(--grey); }
+
+/* under budget (BudgetMeter.tsx): meter against the $500, a stamp, confetti */
+.wk-under { margin: 0.2rem 0 1.4rem; }
+.wk-under__head { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.6rem; }
+.wk-under__stamp {
+  display: inline-flex; align-items: center; gap: 0.45rem; margin: 0; padding: 0.3rem 0.7rem 0.3rem 0.45rem;
+  font-family: 'Saira Condensed', sans-serif; font-size: 1.25rem; font-weight: 700; line-height: 1; text-transform: uppercase; letter-spacing: 0.04em;
+  color: #138a47; border: 2px solid currentColor; border-radius: 999px; transform: rotate(-3deg);
+}
+.wk-under__spare { margin: 0; font-size: 0.85rem; color: var(--ink-2); }
+.wk-under__spare b { font-family: 'Saira Condensed', sans-serif; font-size: 1.5rem; color: #138a47; font-variant-numeric: tabular-nums; }
+.wk-under__track { position: relative; height: 0.9rem; border-radius: 999px; background: color-mix(in srgb, var(--ink) 9%, transparent); overflow: hidden; }
+.wk-under__fill {
+  position: absolute; inset: 0 auto 0 0; width: calc(var(--s) * 100%); border-radius: inherit;
+  background: linear-gradient(90deg, #138a47, var(--green));
+  transform-origin: left; transform: scaleX(0); transition: transform 1.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.wk-under__cap { position: absolute; top: 0; bottom: 0; right: 0; width: 2px; background: var(--ink); }
+.wk-under__scale { position: relative; display: flex; justify-content: space-between; margin-top: 0.35rem; font-size: 0.72rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.wk-under.is-seen .wk-under__fill { transform: scaleX(1); }
+.wk-under__stamp { opacity: 0; scale: 1.6; transition: opacity 0.3s 1.2s, scale 0.35s 1.2s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.wk-under.is-seen .wk-under__stamp { opacity: 1; scale: 1; }
+.wk-under__confetti { position: absolute; left: 4.5rem; top: 50%; pointer-events: none; }
+.wk-under__confetti i {
+  position: absolute; width: 0.4rem; height: 0.65rem; border-radius: 1px; background: var(--c); opacity: 0;
+}
+.wk-under.is-seen .wk-under__confetti i { animation: wk-pop 1.3s 1.3s cubic-bezier(0.15, 0.7, 0.3, 1) both; }
+@keyframes wk-pop {
+  0% { opacity: 1; transform: rotate(var(--a)) translateY(0) rotate(0); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(var(--d) * -1)) rotate(var(--r)) translateY(0.8rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wk-under__fill, .wk-under__stamp { transition: none; }
+  .wk-under.is-seen .wk-under__confetti i { animation: none; }
 }

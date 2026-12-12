@@ -7,7 +7,10 @@ import Lightbox, { type Shot } from './Lightbox'
 import PaintFx from './PaintFx'
 import CadWipe from './CadWipe'
 import { useWheelDrag } from './wheelDrag'
-import { bom, buildSteps, evolution, improvements, paintFinished, paintStep, partCount, project, specs } from '../content'
+import FeaCard from './FeaCard'
+import BudgetMeter from './BudgetMeter'
+import { FigureStrip, LeadFigures } from './Figures'
+import { bom, budget, buildSteps, evolution, improvements, paintFinished, paintStep, partCount, project, specs } from '../content'
 import './wake.css'
 
 
@@ -406,7 +409,9 @@ export default function Wake() {
             key={s.id}
             ref={reg(i + FIRST_STAGE)}
             className={`wk-sec wk-stage ${i + FIRST_STAGE === AIRFOIL_KEY || i + FIRST_STAGE === SETUP_KEY ? 'wk-stage--study' : ''}`}
+            data-stage={s.id}
           >
+            {s.id === 'fea' ? <FeaCard stage={s} verdict={verdictWord[s.verdict]} popOut={popOut} /> : (
             <div className="wk-stage__col">
               <article className={`wk-card wk-card--${s.verdict}`}>
                 <h2>{s.title}</h2>
@@ -440,50 +445,21 @@ export default function Wake() {
                     </Fragment>
                   ))}
                 </p>
-                {/* study stages may hide the lead figure, so their list keeps it; elsewhere the lead
-                    is always shown beside the card, so the list skips it rather than repeat it */}
-                {(() => {
-                  const study = i + FIRST_STAGE === AIRFOIL_KEY || i + FIRST_STAGE === SETUP_KEY
-                  const skip = study ? 0 : 1
-                  const rest = s.figures.slice(skip)
-                  if (rest.length === 0) return null
-                  return (
-                  <details className="wk-card__figs">
-                    <summary>
-                      {study
-                        ? rest.length === 1 ? 'Open the figure' : `All ${rest.length} figures`
-                        : rest.length === 1 ? 'One more figure' : `${rest.length} more figures`}
-                    </summary>
-                    <div>
-                      {rest.map((f, fi) => (
-                        <figure key={f.src}>
-                          <a href={f.src} onClick={popOut(s.figures, fi + skip)}>
-                            <img src={f.src} alt={f.caption} loading="lazy" />
-                          </a>
-                          <figcaption>{f.caption}</figcaption>
-                        </figure>
-                      ))}
-                    </div>
-                  </details>
-                  )
-                })()}
+                {/* study stages hide the large figure on shorter screens, so the card carries the strip there */}
+                {(i + FIRST_STAGE === AIRFOIL_KEY || i + FIRST_STAGE === SETUP_KEY) && (
+                  <FigureStrip figures={s.figures} popOut={popOut} className="wk-figs-card--study" />
+                )}
               </article>
-              {s.figures[0] && (
-                <figure className="wk-lead">
-                  <a href={s.figures[0].src} onClick={popOut(s.figures, 0)}>
-                    <img src={s.figures[0].src} alt={s.figures[0].caption} loading="lazy" />
-                  </a>
-                  <figcaption>{s.figures[0].caption}</figcaption>
-                </figure>
-              )}
+              <LeadFigures figures={s.figures} popOut={popOut} />
             </div>
+            )}
           </section>
         ))}
 
         <section ref={reg(BURST_KEY)} className="wk-sec wk-part wk-burst">
           <h2>Manufacturing</h2>
           <p>
-            <b>{partCount} parts:</b> 18 printed element sections, 5 M-center pieces, 16 waterjet aluminum ribs, 4 walls and 18 dowels. Here is how they were made.
+            <b>{partCount} parts:</b> 18 PETG-printed element sections, 5 M-center pieces, 16 waterjet aluminum ribs, 4 walls and 18 dowels. Here is how they were made.
           </p>
         </section>
 
@@ -563,7 +539,8 @@ export default function Wake() {
               <span className="wk-card__when">Bill of materials</span>
               <span className="wk-card__when">{bom.length} line items</span>
             </p>
-            <p>Everything bought for the build, from the cloth and resin to the rod and plate stock: {money(BOM_TOTAL)} in all.</p>
+            <p>Everything bought for the build, from the cloth and resin to the rod and plate stock: {money(BOM_TOTAL)} in all, inside the ${budget} budget.</p>
+            <BudgetMeter spent={BOM_TOTAL} budget={budget} />
             <div className="wk-bom" role="region" aria-label="Bill of materials" tabIndex={0}>
               <table>
                 <thead>

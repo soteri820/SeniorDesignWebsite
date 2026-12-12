@@ -13,9 +13,10 @@ import { useWingParts } from '../three/WingModel'
  * plate outline (with its curled tail) is the same on every stage. Nothing
  * else here is the finished, printed shell.
  *
- * During the CFD and FEA stages the bodies are tinted with an illustrative
- * result field (see `pressure` and `stress`): the shape of the distribution
- * is textbook, not the team's solver output, and the page says so.
+ * During the CFD and FEA stages the bodies are tinted (the walls too, for FEA) with an illustrative
+ * result field (see `pressure` and `displacement`): CFD is a textbook shape,
+ * FEA follows the team's displacement plot; neither is solver output, and the
+ * page says so.
  */
 
 const DIP_MAX = -DIP_Y[0]
@@ -56,14 +57,64 @@ function pressure(t: number, side: number, x: number, gain: number, plate: numbe
   return (cp + 2.2) / 3.2 // −2.2…1 → 0…1
 }
 
-/** Bending stress shape of a beam fixed at both walls: highest at the walls, lowest a quarter in. */
-function stress(t: number, x: number) {
+/**
+ * Resultant displacement, shaped after the team's SolidWorks URES plot of the
+ * half wing: 0 at the inner (divider) walls where it is fixed, growing like a
+ * cantilever out to the endplate, the rear elements moving most. The M-centre
+ * between the two fixed walls barely moves. 1 = the plot's 3.3 mm peak.
+ */
+function displacement(t: number, x: number, gain: number) {
   const a = Math.abs(x)
   const w0 = SPAN.innerWall.x
   const w1 = SPAN.sideWall.x
-  const xi = a > w0 ? (a - w0) / (w1 - w0) : (x + w0) / (2 * w0)
-  const c = Math.min(1, Math.max(0, xi))
-  return Math.abs(6 * c * c - 6 * c + 1) * (0.8 + 0.2 * (1 - t))
+  if (a <= w0) return 0.06 * (1 - Math.abs(2 * (a / w0) - 1)) // centre: a slight sag between the walls
+  const xi = Math.min(1, (a - w0) / (w1 - w0))
+  const cant = (xi * xi * (3 - xi)) / 2 // cantilever deflection, 0 → 1
+  const rear = (1 - gain) / 0.3 // element gains 1 / 0.85 / 0.7 → main 0, flap 0.5, tertiary 1
+  return cant * (0.68 + 0.22 * rear + 0.1 * t)
+}
+
+/**
+ * Displacement on the walls, after the same URES plot: the divider plates are
+ * the fixed support (0), the endplate is the far, free end and moves most,
+ * from about 2.5 mm at its foot to the 3.3 mm peak at its top corner.
+ * h: height up the plate 0…1, r: chord position 0 front … 1 rear.
+ */
+function wallDisplacement(kind: 'end' | 'div', h: number, r: number) {
+  return kind === 'div' ? 0.02 * h : 0.74 + 0.2 * h + 0.06 * r
+}
+
+interface Wall {
+  geometry: THREE.BufferGeometry
+  kind: 'end' | 'div'
+  colors: THREE.BufferAttribute
+  field: Float32Array // displacement at each vertex, 0…1
+}
+
+function wall(src: THREE.BufferGeometry, kind: 'end' | 'div'): Wall {
+  const geometry = src.clone()
+  const p = geometry.attributes.position as THREE.BufferAttribute
+  geometry.computeBoundingBox()
+  const { min, max } = geometry.boundingBox!
+  const field = new Float32Array(p.count)
+  for (let i = 0; i < p.count; i++) {
+    const h = (p.getY(i) - min.y) / (max.y - min.y || 1)
+    const r = (max.z - p.getZ(i)) / (max.z - min.z || 1) // the leading edge points to +z
+    field[i] = wallDisplacement(kind, h, r)
+  }
+  const colors = new THREE.BufferAttribute(new Float32Array(p.count * 3), 3)
+  geometry.setAttribute('color', colors)
+  return { geometry, kind, colors, field }
+}
+
+const wallBase = new THREE.Color()
+function paintWall(w: Wall, fea: number) {
+  for (let i = 0; i < w.colors.count; i++) {
+    tmp.copy(wallBase)
+    if (fea > 0.001) tmp.lerp(rainbow(w.field[i], field), fea)
+    w.colors.setXYZ(i, tmp.r, tmp.g, tmp.b)
+  }
+  w.colors.needsUpdate = true
 }
 
 /* ---------------- geometry ---------------- */
@@ -222,7 +273,7 @@ function paint(body: Body, cfd: number, fea: number, plate: number, m: number) {
     const j = i % body.n
     tmp.copy(body.base)
     if (cfd > 0.001) tmp.lerp(rainbow(pressure(body.t[j], body.side[j], body.xs[i], body.gain, plate, m), field), cfd)
-    if (fea > 0.001) tmp.lerp(rainbow(stress(body.t[j], body.xs[i]), field), fea)
+    if (fea > 0.001) tmp.lerp(rainbow(displacement(body.t[j], body.xs[i], body.gain), field), fea)
     c.setXYZ(i, tmp.r, tmp.g, tmp.b)
   }
   c.needsUpdate = true
@@ -255,8 +306,8 @@ export default function ConceptWing({ colors }: { colors: { primary: string; sec
     const ter = [extrude(TERTIARY, -tip, -inner, 24, colors.tertiary, 0.7), extrude(TERTIARY, inner, tip, 24, colors.tertiary, 0.7)]
     // the real walls from the final model: endplates (SideWalls) and dividers (InnerWalls)
     const walls = parts.filter((p) => p.category === 'wall')
-    const plates = walls.filter((p) => /SideWalls/.test(p.name)).map((p) => p.geometry)
-    const divs = walls.filter((p) => /InnerWalls/.test(p.name)).map((p) => p.geometry)
+    const plates = walls.filter((p) => /SideWalls/.test(p.name)).map((p) => wall(p.geometry, 'end'))
+    const divs = walls.filter((p) => /InnerWalls/.test(p.name)).map((p) => wall(p.geometry, 'div'))
     return { pri, secOuter, secMid, ter, bodies: [pri, ...secOuter, secMid, ...ter], plates, divs }
   }, [colors, parts])
 
@@ -266,10 +317,10 @@ export default function ConceptWing({ colors }: { colors: { primary: string; sec
       sec: material(null),
       secMid: material(null),
       ter: material(null),
-      plate: material(colors.wall),
-      div: material(colors.wall),
+      plate: material(null),
+      div: material(null),
     }),
-    [colors],
+    [],
   )
 
   const flap = useRef<THREE.Group>(null)
@@ -309,9 +360,11 @@ export default function ConceptWing({ colors }: { colors: { primary: string; sec
     }
 
     // result colours (only while they change)
-    const paintKey = `${v.cfd.toFixed(3)}|${v.fea.toFixed(3)}|${v.plate.toFixed(2)}|${v.m.toFixed(2)}`
+    const paintKey = `${v.cfd.toFixed(3)}|${v.fea.toFixed(3)}|${v.plate.toFixed(2)}|${v.m.toFixed(2)}|${colors.wall}`
     if (paintKey !== lastPaint.current) {
       for (const b of geo.bodies) paint(b, v.cfd, v.fea, v.plate, v.m)
+      wallBase.set(colors.wall)
+      for (const w of [...geo.plates, ...geo.divs]) paintWall(w, v.fea)
       lastPaint.current = paintKey
     }
 
@@ -363,12 +416,12 @@ export default function ConceptWing({ colors }: { colors: { primary: string; sec
       {geo.ter.map((e, i) => (
         <mesh key={i} geometry={e.geometry} material={mats.ter} />
       ))}
-      {geo.plates.map((g, i) => (
-        <mesh key={i} geometry={g} material={mats.plate} />
+      {geo.plates.map((w, i) => (
+        <mesh key={i} geometry={w.geometry} material={mats.plate} />
       ))}
       {/* drawn after the elements so a fading divider never shows through them */}
-      {geo.divs.map((g, i) => (
-        <mesh key={i} geometry={g} material={mats.div} renderOrder={2} />
+      {geo.divs.map((w, i) => (
+        <mesh key={i} geometry={w.geometry} material={mats.div} renderOrder={2} />
       ))}
     </group>
   )

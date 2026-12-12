@@ -4,21 +4,24 @@ import { explore, num, sample, timeline } from './timeline'
 
 /*
  * Key for the colors on the model. The fields drawn in 3D are illustrative
- * (textbook shapes, not the team's solver output), and the legend says so; the
- * numbers it quotes are the ranges from the team's own result plots.
+ * (CFD a textbook shape, FEA traced from the team's plot, neither solver
+ * output), and the legend says so; the numbers it quotes are the ranges from
+ * the team's own result plots.
  */
 const MODES = {
   cfd: {
     title: 'Pressure on the wing, speed in the trails',
     lo: 'Low / slow',
     hi: 'High / fast',
+    flag: 'Illustrative · not solver output',
     note: 'Colors sketch the idea only. The team’s CFD ran −216 to +137 Pa on the surfaces and 0 to 33.8 m/s in the flow.',
   },
   fea: {
-    title: 'Bending stress',
-    lo: 'Low',
-    hi: 'High',
-    note: 'Colors sketch the idea only. The team’s FEA peaked at 30 MPa von Mises, with 7 mm maximum deflection.',
+    title: 'Displacement (URES)',
+    lo: '0 mm',
+    hi: '3.3 mm',
+    flag: 'Traced from the team’s plot · not solver output',
+    note: 'Fixed at the inner walls, the wing deflects most at the endplate: 3.3 mm. Peak von Mises stress is 52.8 MPa, only at a rod hole; most of the wing stays under 5 MPa.',
   },
 }
 
@@ -41,6 +44,7 @@ export default function FieldLegend() {
       el.querySelector('.wk-legend__lo')!.textContent = d.lo
       el.querySelector('.wk-legend__hi')!.textContent = d.hi
       el.querySelector('.wk-legend__note')!.textContent = d.note
+      el.querySelector('.wk-legend__flag')!.textContent = d.flag
     }
   })
   return (
@@ -51,7 +55,7 @@ export default function FieldLegend() {
         <span className="wk-legend__lo" />
         <span className="wk-legend__hi" />
       </span>
-      <span className="wk-legend__flag">Illustrative · not solver output</span>
+      <span className="wk-legend__flag" />
       <span className="wk-legend__note" />
     </div>
   )
