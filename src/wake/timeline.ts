@@ -35,7 +35,7 @@ export interface Key {
   wire: number
   ring: number // build photo ring: -1 hidden, else focused step index
   cfd: number // CFD colours on the model
-  fea: number // FEA stress colours on the model
+  fea: number // FEA displacement colours on the model
   flow: Flow
   wrap: number // fiberglass layup wrapped onto the parts
   fit?: number // 1: auto-frame the design-stage model at a constant screen share (fit.ts)
@@ -83,7 +83,7 @@ export const keys: Key[] = [
   stage({ cam: [1.55, 1.65, 2.15], look: [0.3, 0.05, -0.4], concept: c({ pri: 1, sec: 1, m: 1, plate: 1 }), tire: 1, hit: 1, cfd: 1, flow: flow(0.1, 1, 1), fit: 1 }),
   // 7 third element: nearly side-on, low, so the wake is seen lifting up and over the tire
   stage({ cam: [2.6, 0.55, 0.35], look: [0.45, 0.18, -0.5], concept: c({ pri: 1, sec: 1, ter: 1, m: 1, plate: 1 }), tire: 1, hit: 1, cfd: 1, flow: flow(0.3, 1, 1), fit: 1 }),
-  // 8 structure check: stress colours, with the divider plates from the FEA model
+  // 8 structure check: displacement colours (after the team's URES plot), with the divider plates from the FEA model
   stage({ cam: [1.1, 1.75, 1.6], look: [0, 0.1, 0], concept: c({ pri: 1, sec: 1, ter: 1, m: 1, plate: 1, div: 1 }), fea: 1, fit: 1 }),
   // 9 design freeze: still one solid body per element
   stage({ cam: [1.45, 0.95, 1.95], look: [0, 0.14, 0], concept: c({ pri: 1, sec: 1, ter: 1, m: 1, plate: 1, div: 1 }), fit: 1 }),

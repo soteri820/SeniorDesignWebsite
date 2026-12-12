@@ -45,7 +45,7 @@ The site shows the full trail from simulation to hardware: each geometry change 
 - **CAD evolution:** `CONTEXT/solidworks_iterations.md`, 12 dated iterations from March to November 2026. CAD screenshots are in `CONTEXT/RinUploads/` (6_1 freeform, 9_20 initial exploded view, 10_27 wireframe, shell cutaway and dowels, 10_31 revision, and the 11/22 final screenshots).
 - **Assembly videos:** `CONTEXT/FinalAssemblyVids/SD_Assem_10_31_ISO.mp4` and `SD_Assem_FRONT_10_31.mp4`.
 - **Manufacturing photos:** `CONTEXT/iOSUploads/` and `CONTEXT/RinUploads/`, with captions in `CONTEXT/sorter_state.json`. The process covered:
-  - 3D-printed elements, including failed test prints;
+  - 3D-printed elements, all in PETG (confirmed by the user), including failed test prints;
   - waterjet-cut aluminum ribs;
   - threaded aluminum rods ("kebab" assembly), with elements compacted in a vise while the JB Weld cured;
   - fiberglass wet layup in the fume hood;
@@ -55,7 +55,7 @@ The site shows the full trail from simulation to hardware: each geometry change 
   - S1223 secondary element at 15°.
   - S1223 tertiary element at 45°, 100 mm chord.
   - 1372 mm span, 5 mm endplates.
-  - FEA: 30 MPa maximum von Mises stress, 7 mm maximum deflection.
+  - FEA (sectioned half wing, no skin): 52.8 MPa peak von Mises stress, local to a rod hole in the fixed inner wall; 3.3 mm maximum deflection at the endplate. The May 18 one-body study gave 30 MPa and 7 mm.
   - **Downforce: publish 215 N** (the conservative figure from the deck, confirmed by the user). The 251.2 N figure in the meeting notes is not published. The wheel-spin figure is garbled in the PDF; don't publish it.
 - **Not to publish:** the wrap-material decision matrix (context only), and reference images from other teams' cars.
 - **Absent, do not fabricate:** track test data, wind-tunnel results, team bios, quotes.
